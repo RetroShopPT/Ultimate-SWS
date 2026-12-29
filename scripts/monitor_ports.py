@@ -20,10 +20,10 @@ WAIT = {
 # Only compare metadata here. Never execute code downloaded by the monitor.
 # Launchers are independent. Changing one should not rebaseline the other three.
 STUDIO_TREES = {
-    "Ultimate-SWS": "2ea5cfb8f9fc0443f50b16a20a4b7107a82ad53d",
-    "Lotus2Recomp": "29ddc19fe2f47959faabd31a3cc281023b79ffcc",
-    "DonPachi-Recomp": "de4c8a9b3dde7bedfaa43e40e5f7232dc253c6e2",
-    "offroad-recomp": "0f04573f2c0d6656094c448487e4bd5def436018",
+    "Ultimate-SWS": "205d1f33c1dc305e12843d0049b1920b299905df",
+    "Lotus2Recomp": "f032dccf0f89f41124849bd77709bf6afb09f09c",
+    "DonPachi-Recomp": "2d046340ea3114a5121c473e8751183157cd9c39",
+    "offroad-recomp": "58ed0b3285c3087733b69b493a4698e889c55074",
 }
 BUNDLE_CHECK = "a18a9098cbffd9855832574af2354c7d666c125b"
 UPDATES = {

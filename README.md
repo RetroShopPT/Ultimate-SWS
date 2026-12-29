@@ -7,7 +7,7 @@ This branch adds native ARM64 packaging, adaptive Metal buffering for ProMotion 
 
 ## Ultimate SWS Studio
 
-[Studio 0.2](Studio/README.md) is a standalone launcher for the game already installed on your Mac. The ball spins onto the pitch and bounces as the title slides in.
+[Studio 0.3](Studio/README.md) is a standalone launcher for the game already installed on your Mac. The pixel-art menu follows a pass, a shot and a diving goalkeeper from above.
 
 **Metal** · **Pixel** · **Atual**
 
