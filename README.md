@@ -19,6 +19,12 @@ make -j4 macos-arm64-app
 
 The native app is built at `bin/SWOS.app` and displays **Ultimate SWS**. Use `make macos-app` for the upstream universal build target. Local builds require your own signing and distribution setup.
 
+## Keep a copy of your saves
+
+After saving your match, choose **Ultimate SWS → Back Up Saves**. Finder reveals the verified copy under `~/Library/Application Support/UltimateSWS/Backups`. Each copy gets a new name. The command copies the `save` folder only, skips no files silently and refuses symbolic links. It never replaces an older snapshot. **Show Saves in Finder** opens the active save folder.
+
+To restore a game, quit Ultimate SWS and keep a copy of your current saves. Copy the desired files from a dated snapshot into the active save folder, then reopen the same season. These commands work in regular Mac builds as well as builds with Sparkle.
+
 ## Updates on Mac
 
 In builds with Sparkle, open **Ultimate SWS → Check for Updates…** after saving your game. By default, checks are manual and only stable updates are offered. Turn on **Automatically Check for Updates** for periodic checks. **Include Beta Updates** adds previews to the next check. Turning it off keeps the installed version until a newer stable one is available.
@@ -43,7 +49,23 @@ make -j4 SWOS_SPARKLE=1 macos-arm64-app
 python3 -B shared/sparkle/check_bundle.py bin/SWOS.app --bundle-id pt.retroshop.ultimatesws --feed-url "$SWOS_FEED_URL"
 ```
 
-The build checks the bundle ID, feed, public key format, embedded framework and linkage. The menu test uses an isolated identity and no downloads. Before distribution, sign and notarize the app, sign the archive with Sparkle, and test the upgrade from the prior build on an isolated Mac profile. Keep the stable channel untagged and use `beta` for preview builds.
+The build checks the bundle ID, feed, public key format, embedded framework and linkage. The menu test uses an isolated identity and no downloads. Before distribution, sign and notarize the app, sign both the archive and the final appcast with Sparkle, and test the upgrade from the prior build on an isolated Mac profile. Keep the stable channel untagged and use `beta` for preview builds.
+
+### Verify a signed update locally
+
+Use Sparkle 2.9 or later in the 2.x series. Builds require signed metadata and verify archives before extraction. Include `<sparkle:bundleIdentifier>pt.retroshop.ultimatesws</sparkle:bundleIdentifier>` in the appcast channel. The bundle binding is enforced when built with Sparkle 2.11 or newer. Keep a safe backup of the signing key. These builds disable the time-based fallback for failed feed signatures.
+
+Run these checks from the checkout on a Mac with a local Sparkle SDK and an opt-in app build.
+
+```sh
+python3 -B tests/signed_upgrade.py bin/SWOS.app
+out=$(mktemp -d)
+clang -fobjc-arc -framework AppKit src/mac_profile.m tests/mac_profile.m -o "$out/check" && "$out/check"
+```
+
+The first test uses disposable app identities and an in-memory key. A temporary loopback server offers stable 101 and beta 102 to a copy numbered 100. The real Sparkle installer must reject a modified feed and archive, install 101, ignore 102 until opt-in, then install 102. The test verifies bundle contents, code signatures and an isolated profile marker. It exercises local delivery without publishing a release or launching the game. Production distribution still needs a dedicated identity, signed feed, hosting and a separate release test.
+
+The second check uses synthetic saves to test independent snapshots, accented names, empty folders and links.
 
 ## Use your own data
 

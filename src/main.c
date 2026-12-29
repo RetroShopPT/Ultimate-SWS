@@ -2175,6 +2175,10 @@ int main(int argc, char **argv)
     extern void swos_install_updates(void);
     swos_install_updates();
 #endif
+#ifdef SWOS_PROFILE_MENU
+    extern void swos_install_profile_menu(const char *);
+    swos_install_profile_menu(swos_user_dir());
+#endif
     {   /* (launcher options, agent A) the window's: the pointer and the centring */
         extern void MouseCursors_Apply(int32_t style);
         extern void Platform_SetAutoCentering(int on);

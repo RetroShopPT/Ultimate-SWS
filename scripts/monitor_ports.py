@@ -22,19 +22,19 @@ BUNDLE_CHECK = "a18a9098cbffd9855832574af2354c7d666c125b"
 UPDATES = {
     "Ultimate-SWS": {
         "shared/sparkle/check_bundle.py": BUNDLE_CHECK,
-        "src/mac_updates.m": "f159d4313301aee9e0f13a44723555c1716b1a3f",
-        "scripts/configure_sparkle.py": "303eb10a0c8cda691ddec2c435d3f3333c8f7787",
+        "src/mac_updates.m": "6c9ffd5e98070f7dbeecfcb5a66af04efbd76370",
+        "scripts/configure_sparkle.py": "45e660c88bc89dc030a427c994965b05290bc4b7",
     },
     "Lotus2Recomp": {
-        "preview/SparkleUpdates.swift": "8224c67b1a2de72616592d5c2dfd53f8b22bc3b2",
+        "preview/SparkleUpdates.swift": "11b28cbb8a6bd571c63c47a9b9f87ba806ef51c2",
     },
     "DonPachi-Recomp": {
         "shared/sparkle/check_bundle.py": BUNDLE_CHECK,
-        "macos/sparkle_config.py": "e0980eb7d7f95081e9c3aa0e11bdfb4ee1d5a3d5",
+        "macos/sparkle_config.py": "7fbc79aa37c0df676299ae5548a2116b868e9c56",
     },
     "offroad-recomp": {
         "tools/sparkle/offroad.json": "df5b0d0406fc3093a16e4293664f98f428013fd5",
-        "tools/sparkle/check_catalog.py": "4939e6fcba27c68a9ed6d8715b8bbde1b5e248a8",
+        "tools/sparkle/check_catalog.py": "8ee3429a7c4acb174f7c56212a2f4987011d447e",
     },
 }
 

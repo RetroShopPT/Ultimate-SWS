@@ -16,6 +16,8 @@ static NSString *const BetaKey = @"UltimateSWSIncludeBeta";
 - (void)toggleBeta:(NSMenuItem *)item {
     NSUserDefaults *settings = NSUserDefaults.standardUserDefaults;
     [settings setBool:![settings boolForKey:BetaKey] forKey:BetaKey];
+    if (self.controller.updater.automaticallyChecksForUpdates)
+        [self.controller.updater resetUpdateCycleAfterShortDelay];
 }
 - (void)toggleAutomatic:(NSMenuItem *)item {
     SPUUpdater *updater = self.controller.updater;

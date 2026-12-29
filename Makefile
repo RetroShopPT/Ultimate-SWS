@@ -919,6 +919,13 @@ endif
 # merging OpenSWOS's never conflicts here. OpenSWOS has none.
 -include fork.mk
 
+ifeq ($(BUILD_OS),macos)
+$(OBJDIR)/main.o: CFLAGS += -DSWOS_PROFILE_MENU=1
+OBJECTS += $(OBJDIR)/mac_profile.o
+DEPS += $(OBJDIR)/mac_profile.d
+LDLIBS += -framework AppKit
+endif
+
 # Opt in explicitly. The standard build has no Sparkle dependency.
 ifeq ($(SWOS_SPARKLE),1)
 ifneq ($(BUILD_OS),macos)
@@ -932,7 +939,7 @@ export SWOS_FEED_URL SWOS_PUBLIC_KEY SWOS_BUILD SPARKLE_SDK
 CFLAGS += -DSWOS_SPARKLE=1 -F$(SPARKLE_FW)
 # The packed structures require classic relocations on Monterey and later.
 LDFLAGS += -Wl,-no_fixup_chains
-LDLIBS += -F$(SPARKLE_FW) -framework Sparkle -framework AppKit
+LDLIBS += -F$(SPARKLE_FW) -framework Sparkle
 OBJECTS += $(OBJDIR)/mac_updates.o
 DEPS += $(OBJDIR)/mac_updates.d
 endif

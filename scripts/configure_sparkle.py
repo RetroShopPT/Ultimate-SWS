@@ -17,7 +17,9 @@ def settings(env):
         raise ValueError("set SWOS_BUILD to a positive integer")
     result = dict(CFBundleVersion=build, SUFeedURL=env.get("SWOS_FEED_URL"),
                   SUPublicEDKey=env.get("SWOS_PUBLIC_KEY"),
-                  SUEnableAutomaticChecks=False, SUAutomaticallyUpdate=False)
+                  SUEnableAutomaticChecks=False, SUAutomaticallyUpdate=False,
+                  SURequireSignedFeed=True, SUVerifyUpdateBeforeExtraction=True,
+                  SUSignedFeedFailureExpirationInterval=0)
     validate_settings(dict(result, CFBundleIdentifier=BUNDLE), BUNDLE)
     return result
 
@@ -35,6 +37,11 @@ def embed(app, sdk, config):
     validate_settings(info, BUNDLE)
     framework = sdk / "Sparkle.xcframework/macos-arm64_x86_64/Sparkle.framework"
     metadata = plistlib.loads((framework / "Resources/Info.plist").read_bytes())
+    sdk_version = os_version(metadata["CFBundleShortVersionString"])
+    if sdk_version[0] != 2 or sdk_version < os_version("2.9"):
+        raise ValueError("signed feeds require Sparkle 2.9 or later in the 2.x series")
+    if sdk_version >= os_version("2.11"):
+        info["SURequireFeedBundleIdentifier"] = True
     minimum = metadata.get("LSMinimumSystemVersion")
     if minimum and os_version(info["LSMinimumSystemVersion"]) < os_version(minimum):
         raise ValueError(f"Sparkle requires MACOS_MIN={minimum} or newer")

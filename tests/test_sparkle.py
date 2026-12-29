@@ -19,6 +19,12 @@ class UpdateTests(unittest.TestCase):
         self.assertFalse(info["SUAutomaticallyUpdate"])
         self.assertEqual(info["CFBundleVersion"], self.env["SWOS_BUILD"])
 
+    def test_signed_metadata_and_archives(self):
+        info = settings(self.env)
+        self.assertIs(info["SURequireSignedFeed"], True)
+        self.assertIs(info["SUVerifyUpdateBeforeExtraction"], True)
+        self.assertEqual(info["SUSignedFeedFailureExpirationInterval"], 0)
+
     def test_minimum_system(self):
         self.assertEqual(os_version("12.0.0"), os_version("12"))
         self.assertLess(os_version("11.9"), os_version("12.0"))
