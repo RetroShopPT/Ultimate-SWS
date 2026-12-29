@@ -71,9 +71,11 @@ python3 scripts/check_shared_pacing.py ../Lotus2Recomp ../DonPachi-Recomp ../off
 
 | Checkout | Branch | Coverage |
 | --- | --- | --- |
-| [Lotus 2](https://github.com/RetroShopPT/Lotus2Recomp/tree/experimental/nc29-shared-metal) | `experimental/nc29-shared-metal` | Opt-in NC-29 display path |
-| [DonPachi](https://github.com/RetroShopPT/DonPachi-Recomp/tree/experimental/shared-metal-pacing) | `experimental/shared-metal-pacing` | macOS queue and timing |
-| [Off Road](https://github.com/RetroShopPT/offroad-recomp/tree/experimental/shared-metal-pacing) | `experimental/shared-metal-pacing` | Offline diagnostics |
+| [Lotus 2](https://github.com/RetroShopPT/Lotus2Recomp/tree/experimental/nc29-shared-metal) | `experimental/nc29-shared-metal` | Optional NC-29 display path and strict timer |
+| [DonPachi](https://github.com/RetroShopPT/DonPachi-Recomp/tree/experimental/shared-metal-pacing) | `experimental/shared-metal-pacing` | macOS queue and optional focused wait |
+| [Off Road](https://github.com/RetroShopPT/offroad-recomp/tree/experimental/shared-metal-pacing) | `experimental/shared-metal-pacing` | SDL3 wait adapter and ghost comparison |
+
+Run `python3 scripts/monitor_ports.py` with GitHub CLI authenticated to check the four experimental branches remotely. Each check pins reads to a single commit per repository. It compares the shared policy and tests with reviewed Git blobs, plus the macOS timer and its test in DonPachi and Off Road. The JSON result reports `review` for differences or missing files and `incomplete` for failed reads. Both return a nonzero exit code. Review and test intentional changes before updating the expected IDs. This read-only check measures source integrity. Gameplay and latency require separate trials.
 
 The shared policy controls presentation only. The simulation rate, input handling and game data stay with each port.
 
