@@ -118,8 +118,8 @@ private let leather: [[Vec]] = {
   }
 }()
 
-func football(_ c: CGContext, _ t: F) {
-  let a = Double(t) * 0.43 + 0.12
+func football(_ c: CGContext, _ t: F, spin: F) {
+  let a = Double(t) * 0.43 + Double(spin) + 0.12
   let b = Double(t) * 0.28 + 0.38
   let x: F = 716
   let y: F = 161 + sin(t * 1.22) * 6
@@ -195,24 +195,14 @@ func football(_ c: CGContext, _ t: F) {
   c.restoreGState()
 }
 
-func backdrop(_ c: CGContext, _ key: String) {
+func backdrop(_ c: CGContext) {
   var rng = Dice()
   let d = Ink(c: c)
-  let pitch = key == "sws"
-  let space = key == "cave"
-  let sand = key == "offroad"
-  d.band(
-    0, 340,
-    pitch
-      ? [0x050a20, 0x163378, 0x289389, 0x092439]
-      : space
-        ? [0x0b0625, 0x2a1252, 0x122860, 0x0a0c29]
-        : sand
-          ? [0x210e3a, 0x9e3653, 0xff8844, 0x54172d] : [0x110d36, 0x462268, 0xe34970, 0x180e37])
-  d.halo(650, 150, 360, space ? 0x603ada : 0xff6381, space ? 0.6 : 0.21)
-  for _ in 0..<(space ? 630 : 185) {
+  d.band(0, 340, [0x050a20, 0x163378, 0x289389, 0x092439])
+  d.halo(650, 150, 360, 0xff6381, 0.21)
+  for _ in 0..<(185) {
     let xx = rng.next(960)
-    let yy = rng.next(space ? 340 : 172)
+    let yy = rng.next(172)
     let s = rng.next(1.8)
     d.box(xx, yy, s, s, 0xdffeff, 0.22 + rng.next(0.72))
     if s > 1.75 {
@@ -220,101 +210,38 @@ func backdrop(_ c: CGContext, _ key: String) {
       d.line(xx, yy - 5, xx, yy + 5, 0xbce7ff, 0.7, 0.7)
     }
   }
-  if pitch {
-    for i in 0..<2 {
-      let x: F = i == 0 ? 512 : 894
-      let y: F = i == 0 ? 83 : 57
-      d.line(x, y, x + 12, 236, 0x121836, 9)
-      d.halo(x, y, 123, 0x79cfff, 0.96)
-      for a in -4...4 {
-        for b in 0...2 {
-          let xx = x + F(a) * 10
-          let yy = y + F(b) * 9 - abs(F(a))
-          d.box(xx, yy, 8, 7, 0xecfff8)
-          d.halo(xx, yy, 14, 0xb7faff, 0.72)
-        }
-      }
-    }
-    d.poly([0, 179, 560, 213, 960, 131, 960, 340, 0, 340], 0x101733)
-    for i in 0..<1650 {
-      let x = rng.next(960)
-      let y = 207 - abs(560 - x) * 0.17 + rng.next(55)
-      d.box(
-        x, y, 2 + rng.next(4), 1 + rng.next(3), [0xc0eaff, 0x69edcd, 0x3f57a8, 0xe672bb][i % 4],
-        rng.next(0.7))
-    }
-    d.poly([0, 243, 568, 272, 960, 199, 960, 340, 0, 340], 0x106354)
-    for j in 0...12 {
-      let x = F(j) * 160 - 400
-      d.poly([550, 270, 550, 270, x + 70, 340, x, 340], 0x2bc48b, 0.37)
-    }
-    d.line(573, 271, 960, 199, 0xc0ffe2, 3)
-    d.line(509, 265, 940, 340, 0xc0ffe2, 4)
-    d.line(550, 259, 960, 182, 0x52eefe, 5, 0.84)
-  } else if space {
-    d.halo(827, 213, 254, 0x57b8ff, 0.42)
-    d.orb(820, 249, 210, [0xcfffff, 0x4373ae, 0x252955, 0x182043])
-    c.saveGState()
-    c.addEllipse(in: CGRect(x: 610, y: 39, width: 420, height: 420))
-    c.clip()
-    for _ in 0..<110 {
-      let x = 600 + rng.next(360)
-      let y = 55 + rng.next(250)
-      d.line(x, y, x + 80, y - 10, 0x98b7ed, rng.next(6), 0.17)
-    }
-    d.orb(777, 283, 222, [0x302864, 0x171632, 0x06102a])
-    c.restoreGState()
-    d.line(447, 332, 960, 124, 0x8048ff, 6, 0.65)
-    d.line(507, 301, 960, 117, 0xc49bff, 1.4)
-  } else {
-    let x: F = sand ? 668 : 710
-    d.halo(x, 134, 247, 0xffaa4c, 0.8)
-    d.orb(x, 138, 117, [0xfffee1, 0xffd058, 0xff5d3c, 0xff245e])
-    for i in 0...12 {
-      d.box(x - 119, 107 + F(i) * 10, 238, 1 + F(i) * 0.49, sand ? 0xa53f56 : 0xb03268, 0.8)
-    }
-    for layer in 0..<2 {
-      let k = [0x51244b, 0x231635][layer]
-      var left: F = -12
-      while left < 960 {
-        let w = 18 + rng.next(sand ? 107 : 34)
-        let y = F(200 + layer * 26) - rng.next(sand ? 90 : 96)
-        if sand {
-          d.poly(
-            [
-              left - 47, 280, left + 8, y + 12, left + 13, y, left + w * 0.84, y - 7, left + w,
-              y + 8, left + w + 26, 280,
-            ], k)
-          d.poly(
-            [left + 9, y + 12, left + 14, y, left + 25, y - 1, left + 17, y + 44, left - 23, 247],
-            0xf18a46, 0.28)
-        } else {
-          d.box(left, y, w, 262 - y, k)
-          if w > 41 {
-            d.box(left + 6, y - 12, 5, 13, k)
-            d.box(left + 7, y - 28, 2, 17, k)
-          }
-          for a in 0...3 {
-            for j in 0...8 where rng.next(1) > 0.42 {
-              d.box(
-                left + F(a) * 5 + 3, y + 5 + F(j) * 7, 3, 2, j % 2 == 0 ? 0xff9a73 : 0x9b6cff, 0.58)
-            }
-          }
-        }
-        left += w
-      }
-    }
-    d.band(247, 93, sand ? [0x984134, 0x581e32, 0x270f25] : [0x312443, 0x18152c, 0x090c20])
-    if !sand {
-      for i in -10...10 { d.line(649, 246, 649 + F(i) * 184, 340, 0xf663cb, 1, 0.54) }
-      for i in 0...8 { d.box(0, 247 + pow(F(i) / 8, 2) * 91, 960, 1.2, 0xe365b8, 0.55) }
-    } else {
-      for _ in 0..<310 {
-        d.box(
-          rng.next(960), 246 + rng.next(93), rng.next(55), rng.next(3), 0xf79641, rng.next(0.45))
+
+  for i in 0..<2 {
+    let x: F = i == 0 ? 512 : 894
+    let y: F = i == 0 ? 83 : 57
+    d.line(x, y, x + 12, 236, 0x121836, 9)
+    d.halo(x, y, 123, 0x79cfff, 0.96)
+    for a in -4...4 {
+      for b in 0...2 {
+        let xx = x + F(a) * 10
+        let yy = y + F(b) * 9 - abs(F(a))
+        d.box(xx, yy, 8, 7, 0xecfff8)
+        d.halo(xx, yy, 14, 0xb7faff, 0.72)
       }
     }
   }
+  d.poly([0, 179, 560, 213, 960, 131, 960, 340, 0, 340], 0x101733)
+  for i in 0..<1650 {
+    let x = rng.next(960)
+    let y = 207 - abs(560 - x) * 0.17 + rng.next(55)
+    d.box(
+      x, y, 2 + rng.next(4), 1 + rng.next(3), [0xc0eaff, 0x69edcd, 0x3f57a8, 0xe672bb][i % 4],
+      rng.next(0.7))
+  }
+  d.poly([0, 243, 568, 272, 960, 199, 960, 340, 0, 340], 0x106354)
+  for j in 0...12 {
+    let x = F(j) * 160 - 400
+    d.poly([550, 270, 550, 270, x + 70, 340, x, 340], 0x2bc48b, 0.37)
+  }
+  d.line(573, 271, 960, 199, 0xc0ffe2, 3)
+  d.line(509, 265, 940, 340, 0xc0ffe2, 4)
+  d.line(550, 259, 960, 182, 0x52eefe, 5, 0.84)
+
   let fog = CGGradient(
     colorsSpace: rgb,
     colors: [hue(0x050817, 0.96).cgColor, hue(0x090c23, 0.68).cgColor, hue(0x0b0b21, 0).cgColor]
@@ -389,36 +316,19 @@ private func logo(_ c: CGContext, _ words: String, _ bounds: CGRect, _ accent: I
 }
 
 func plate(_ c: CGContext, _ g: Game) {
-  backdrop(c, g.key)
+
   let k = g.accent
   let d = Ink(c: c)
   for i in 0...2 {
     let v = F(i) * 10
     d.poly([46 + v, 45, 52 + v, 45, 58 + v, 32, 52 + v, 32], k, 1 - F(i) * 0.23)
   }
-  let genre = [
-    "sws": "FOOTBALL", "lotus": "GRAND TOURING", "cave": "SHOOT ’EM UP",
-    "offroad": "OFF-ROAD RACING",
-  ][g.key]!
+  let genre = "FOOTBALL"
   letters(genre, 13, .bold, mono: true, hue(k), 84, 30, 2.1)
-  let rows: [String] = [
-    "sws": ["ULTIMATE", "SWS"], "lotus": ["LOTUS", "2"], "cave": ["DON", "PACHI"],
-    "offroad": ["SUPER", "OFF ROAD"],
-  ][g.key]!
-  if g.key == "lotus" {
-    logo(c, rows[0], CGRect(x: 45, y: 74, width: 401, height: 83), k, true)
-    for i in 0...7 {
-      let y = F(185 + 8 * i)
-      let x = F(321 - 7 * i)
-      d.poly([41, y, x, y, x - 5, y + 4, 41, y + 4], k, 0.88 - F(i) * 0.085)
-    }
-    logo(c, "2", CGRect(x: 263, y: 149, width: 155, height: 111), k, false)
-  } else {
-    let first: F = g.key == "sws" ? 404 : g.key == "cave" ? 300 : 350
-    let second: F = g.key == "sws" ? 362 : g.key == "cave" ? 420 : 421
-    logo(c, rows[0], CGRect(x: 45, y: 73, width: first, height: 75), k, true)
-    logo(c, rows[1], CGRect(x: 35, y: 159, width: second, height: 95), k, false)
-  }
+  let first: F = 404
+  let second: F = 362
+  logo(c, "ULTIMATE", CGRect(x: 45, y: 73, width: first, height: 75), k, true)
+  logo(c, "SWS", CGRect(x: 35, y: 159, width: second, height: 95), k, false)
   d.box(42, 294, 19, 2, k)
 }
 
@@ -444,7 +354,7 @@ func layerImage(_ c: CGContext, _ frame: CGImage) {
   c.restoreGState()
 }
 
-func animateArt(_ c: CGContext, _ game: Game, _ time: F) {
+func animateArt(_ c: CGContext, _ game: Game, _ time: F, arrival: F = 1, boost: F = 0) {
   let ink = Ink(c: c)
   c.saveGState()
   c.clip(to: CGRect(x: 0, y: 0, width: 960, height: 340))
@@ -454,12 +364,7 @@ func animateArt(_ c: CGContext, _ game: Game, _ time: F) {
     let y = F((j * 97) % 326)
     ink.box(444 + u, y, 2 + F(j % 7), 2, game.accent, 0.38)
   }
-  switch game.key {
-  case "sws": football(c, time)
-  case "lotus": coupe(c, time)
-  case "cave": fighter(c, time)
-  default: truck(c, time)
-  }
+  drawSubject(c, time, arrival, boost)
   for j in stride(from: 0, to: 340, by: 3) { ink.box(0, F(j), 960, 0.65, 0x040418, 0.21) }
   let i = (time * 170).truncatingRemainder(dividingBy: 1240) - 120
   ink.box(0, 338, 960, 2, game.accent, 0.83)

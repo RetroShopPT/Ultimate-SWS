@@ -16,7 +16,10 @@ class MonitorTests(unittest.TestCase):
         if path.endswith("/git/trees/commit"):
             if self.modify == "truncated":
                 return {"truncated": True, "tree": []}
-            digest = "changed" if self.modify == "Studio" else monitor.STUDIO_TREE
+            digest = "changed" if self.modify == "Studio" else monitor.STUDIO_TREES[repo]
+            if self.modify == "wrong_game":
+                other = next(r for r in monitor.PORTS if r != repo)
+                digest = monitor.STUDIO_TREES[other]
             item = dict(path="Studio", type="tree", sha=digest)
             return {"tree": [] if self.modify == "missing" else [item]}
         self.assertTrue(path.endswith("?ref=commit"))
@@ -39,11 +42,12 @@ class MonitorTests(unittest.TestCase):
                     self.assertEqual(result["changed"], [path])
 
     def test_studio(self):
+        self.assertEqual(len(set(monitor.STUDIO_TREES.values())), len(monitor.PORTS))
         for repo in monitor.PORTS:
             with self.subTest(repo=repo), patch.object(monitor, "api", side_effect=self.fixture):
                 self.modify = None
-                self.assertEqual(monitor.check(repo)["studio_tree"], monitor.STUDIO_TREE)
-                for self.modify in ("Studio", "missing"):
+                self.assertEqual(monitor.check(repo)["studio_tree"], monitor.STUDIO_TREES[repo])
+                for self.modify in ("Studio", "missing", "wrong_game"):
                     result = monitor.check(repo)
                     self.assertEqual(result["status"], "review")
                     self.assertEqual(result["changed"], ["Studio"])

@@ -5,11 +5,11 @@ This branch adds native ARM64 packaging, adaptive Metal buffering for ProMotion 
 
 **Bring your own game data.** The game, personal saves and World team databases are separate. Downloads in the upstream guide below refer to OpenSWOS.
 
-## Ultimate Collection · Ultimate SWS
+## Ultimate SWS Studio
 
-[Studio 0.1](Studio/README.md) opens your existing Apple Silicon installation. Start with **Metal**, **Pixel** or your current settings. Select **Menu original** to open the game with its own options.
+[Studio 0.2](Studio/README.md) is a standalone launcher for the game already installed on your Mac. The ball spins onto the pitch and bounces as the title slides in.
 
-[![Ultimate SWS · Studio](Studio-Preview.jpg)](Studio/README.md)
+**Metal** · **Pixel** · **Atual**
 
 ## Build on a Mac
 
@@ -129,7 +129,7 @@ python3 scripts/check_shared_pacing.py ../Lotus2Recomp ../DonPachi-Recomp ../off
 | [DonPachi](https://github.com/RetroShopPT/DonPachi-Recomp/tree/experimental/shared-metal-pacing) | `experimental/shared-metal-pacing` | macOS queue and optional focused wait |
 | [Off Road](https://github.com/RetroShopPT/offroad-recomp/tree/experimental/shared-metal-pacing) | `experimental/shared-metal-pacing` | SDL3 wait adapter and ghost comparison |
 
-Run `python3 scripts/monitor_ports.py` with GitHub CLI authenticated to check the four experimental branches remotely. Each check pins reads to a single commit per repository. It compares the shared policy and tests with reviewed Git blobs, plus the macOS timer and its test in DonPachi and Off Road. It also compares the complete Studio tree ID across all four projects and checks eight selected Sparkle source and configuration files across the four ports. The JSON result reports `review` for differences or missing files and `incomplete` for failed reads. Both return a nonzero exit code. Review and test intentional changes before updating the expected IDs. This read-only check measures source integrity. Gameplay and latency require separate trials.
+Run `python3 scripts/monitor_ports.py` with GitHub CLI authenticated to check the four experimental branches remotely. Each check pins reads to a single commit per repository. It compares the shared policy and tests with reviewed Git blobs, plus the macOS timer and its test in DonPachi and Off Road. It also checks each standalone Studio tree against the reviewed ID for that game and checks eight selected Sparkle source and configuration files across the four ports. The JSON result reports `review` for differences or missing files and `incomplete` for failed reads. Both return a nonzero exit code. Review and test intentional changes before updating the expected IDs. This read-only check measures source integrity. Gameplay and latency require separate trials.
 
 The shared policy controls presentation only. The simulation rate, input handling and game data stay with each port.
 

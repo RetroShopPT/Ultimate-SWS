@@ -18,8 +18,13 @@ WAIT = {
 
 
 # Only compare metadata here. Never execute code downloaded by the monitor.
-# The entire Studio subtree is shared, including the build script and test receiver.
-STUDIO_TREE = "210dfff3a73e44087a9acb2669a49f18ce14a28d"
+# Launchers are independent. Changing one should not rebaseline the other three.
+STUDIO_TREES = {
+    "Ultimate-SWS": "2ea5cfb8f9fc0443f50b16a20a4b7107a82ad53d",
+    "Lotus2Recomp": "29ddc19fe2f47959faabd31a3cc281023b79ffcc",
+    "DonPachi-Recomp": "de4c8a9b3dde7bedfaa43e40e5f7232dc253c6e2",
+    "offroad-recomp": "0f04573f2c0d6656094c448487e4bd5def436018",
+}
 BUNDLE_CHECK = "a18a9098cbffd9855832574af2354c7d666c125b"
 UPDATES = {
     "Ultimate-SWS": {
@@ -63,7 +68,7 @@ def check(repo):
         studio = next((f["sha"] for f in root["tree"]
                        if f["path"] == "Studio" and f["type"] == "tree"), None)
         report["studio_tree"] = studio
-        if studio != STUDIO_TREE:
+        if studio != STUDIO_TREES[repo]:
             changed.append("Studio")
         for module, expected in modules.items():
             items = api(f"{repo}/contents/shared/{module}?ref={sha}")

@@ -1,0 +1,37 @@
+{
+  "key": "sws",
+  "name": "Ultimate SWS",
+  "bundle": "pt.retroshop.ultimatesws",
+  "app": "Ultimate SWS.app",
+  "support": "UltimateSWS/save",
+  "profiles": [
+    {
+      "label": "Metal",
+      "symbol": "bolt.fill",
+      "args": [
+        "--renderer=accel",
+        "--vsync=on",
+        "--scaling=smooth",
+        "--subpixel=on"
+      ],
+      "detail": "Metal  ·  VSync  ·  Movimento suave"
+    },
+    {
+      "label": "Pixel",
+      "symbol": "square.grid.3x3.fill",
+      "args": [
+        "--renderer=accel",
+        "--vsync=on",
+        "--scaling=sharp",
+        "--subpixel=off"
+      ],
+      "detail": "Metal  ·  VSync  ·  Píxeis nítidos"
+    },
+    {
+      "label": "Atual",
+      "symbol": "slider.horizontal.3",
+      "args": [],
+      "detail": "Preferências do jogo"
+    }
+  ]
+}
