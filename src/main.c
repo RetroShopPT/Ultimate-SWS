@@ -882,6 +882,7 @@ int main(int argc, char **argv)
     opts.assets_reminder_off[0] = '\0';  /* remind about older game data (src/assets_check.c) */
     opts.world[0] = '\0';                /* [general] world: 96/97 (include/world.h) */
     opts.original_main_menu = 0;         /* [general] original_main_menu: the Mod 4.1's main menu */
+    int customTeamTest = 0;
     int worldArg = 0;                    /* (--world / SWOS_WORLD named the world: it is played) */
     snprintf(opts.file_sort, sizeof opts.file_sort, "%s", "name");   /* [general] file_sort (src/file_io.c) */
     opts.quick_access = 0;               /* [general] quick_access (src/quick_access.c) */
@@ -1291,9 +1292,7 @@ int main(int argc, char **argv)
                 World_Set(getenv("SWOS_WORLD"));
             return ContiView_SelfTest() ? 1 : 0;
         } else if (strcmp(a, "--custom-team-selftest") == 0) {
-            if (getenv("SWOS_WORLD"))
-                World_Set(getenv("SWOS_WORLD"));
-            return CustomTeam_SelfTest() ? 0 : 1;
+            customTeamTest = 1;  /* wait for --world and --mods in either order */
         } else if (strncmp(a, "--matchmaker-selftest", 21) == 0) {
             /* --matchmaker-selftest[=host[:port]] — talks to a real server, so
              * scripts/run_matchmaker.sh has to be running. Defaults to the local
@@ -1443,6 +1442,30 @@ int main(int argc, char **argv)
             print_usage(argv[0]);
             return 1;
         }
+    }
+
+    if (customTeamTest) {
+        /* This test exits before the display and normal asset loader start.
+         * Mount data mods first, or requesting a world tests 96/97 twice. */
+        const char *tag = worldArg ? opts.world : getenv("SWOS_WORLD");
+        if (!tag || !*tag) tag = "9697";
+        if (World_Set(tag) != 0) {
+            fprintf(stderr, "[custom-team] unavailable world %s\n", tag);
+            return 1;
+        }
+        mods_start(&opts);
+        if (World_Current() != WORLD_9697) {
+            char rel[64];
+            snprintf(rel, sizeof rel, "data_json/worlds/%s/WORLD.ini", World_Tag());
+            if (!swos_data_exists(rel)) {
+                fprintf(stderr, "[custom-team] missing world data for %s\n", tag);
+                return 1;
+            }
+        }
+        /* Select direct file reads on SDL. Standalone tests have no frontbuffer. */
+        extern int16_t Asset_PromptInsertSaveDiskDf0(uint8_t *title);
+        if (Asset_PromptInsertSaveDiskDf0(NULL) != 0) return 1;
+        return CustomTeam_SelfTest() ? 0 : 1;
     }
 
     /* A replay test is a batch run: unpace the frame loop (the game clock is

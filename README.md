@@ -29,6 +29,19 @@ SWOS_ASSETS="/path/to/prepared/assets" bin/SWOS.app/Contents/MacOS/SWOS
 
 The Mac profile lives in `~/Library/Application Support/UltimateSWS`. The app uses that profile for settings and saves. Existing OpenSWOS saves stay in their original location. Back up your profile before manually importing a save, and choose the matching season. See [World data](docs/WORLD_2026_27.md) for optional team packs.
 
+## Check a custom team
+
+New team files record cleared kit colours and shirt patterns explicitly. If a team made by an older build reverts to the original kit, set the desired kit again and save the team with this build. Existing files are left untouched until you save them. Missing fields in hand-written files still inherit the database values.
+
+To test your installed databases without opening a window, run the first command for 1996/97. Run the second with the World 2026/27 package installed. Both exercise 256 kit transitions. The second reports separate totals for the two seasons and fails if the requested package is absent.
+
+```sh
+bin/SWOS.app/Contents/MacOS/SWOS --custom-team-selftest --world=9697
+bin/SWOS.app/Contents/MacOS/SWOS --custom-team-selftest --world=2627 --mods=world2627
+```
+
+For parallel tests, set `SWOS_TEAM_SHARD=i/n` on each worker. Use identical input data and run every value of `i` from 1 through `n` (maximum 32). A single worker covers only its own share. Leave the variable unset for a complete run.
+
 ## Metal settings
 
 | Setting | Effect |

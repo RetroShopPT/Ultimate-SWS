@@ -531,11 +531,11 @@ static void put_kit(Text *t, const char *which, const KitLook *kit)
            "\"%s_shorts_color\": %d, \"%s_socks_color\": %d,\n",
         which, KitPattern_Base(kit->type), which, KitColour_Base(kit->stripes), which, KitColour_Base(kit->basic),
         which, KitColour_Base(kit->shorts), which, KitColour_Base(kit->socks));
-    if (KitPattern_Ext(kit->type))
-        put(t, "    \"%s_shirt_pattern\": %d,\n", which, KitPattern_Ext(kit->type));
+    /* An absent variant inherits the database value. Save zero explicitly
+     * so clearing a pattern or colour variant survives a round trip. */
+    put(t, "    \"%s_shirt_pattern\": %d,\n", which, KitPattern_Ext(kit->type));
     for (i = 0; i < 4; i++)
-        if (KitColour_Var(colours[i]))
-            put(t, "    \"%s_%s_variant\": %d,\n", which, k_names[i], KitColour_Var(colours[i]));
+        put(t, "    \"%s_%s_variant\": %d,\n", which, k_names[i], KitColour_Var(colours[i]));
 }
 
 static int32_t write_json(const CustomTeam *custom, char *json, size_t size)
@@ -986,10 +986,52 @@ int32_t CustomTeam_Pick(TeamFileEx *out)
  * after a trip through the file's text -- which has no skill in it, refuses a wrong
  * checksum and an unknown id, and ignores a skill someone writes into it.
  * ====================================================================== */
+/* The same base kit with a different variant, including a deliberate reset.
+ * A sparse, hand-written file still inherits fields it leaves out. */
+static int32_t kit_round_trip(void)
+{
+    char json[1024];
+    for (int from = 0; from < 16; ++from) {
+        const KitLook start = { 3 | (from << 4), 1 | (from << 4), 2 | (from << 4),
+                                3 | (from << 4), 4 | (from << 4) };
+        KitLook loaded = start;
+        const char sparse[] = "{\"team\":{}}";
+        json_kit(sparse, sizeof sparse - 1, "primary", &loaded);
+        if (memcmp(&loaded, &start, sizeof start)) return 0;
+        for (int to = 0; to < 16; ++to) {
+            const KitLook want = { 3 | (to << 4), 1 | (to << 4), 2 | (to << 4),
+                                   3 | (to << 4), 4 | (to << 4) };
+            Text t = { json, sizeof json, 0 };
+            put(&t, "{\"team\":{");
+            put_kit(&t, "primary", &want);
+            put(&t, "\"tactics\":0}}");
+            if (t.full) return 0;
+            loaded = start;
+            json_kit(json, (int32_t)strlen(json), "primary", &loaded);
+            if (memcmp(&loaded, &want, sizeof want)) return 0;
+        }
+    }
+    return 1;
+}
+
 int32_t CustomTeam_SelfTest(void)
 {
     static char json[kJsonMax], edited[kJsonMax + 64];
+    const char *part = getenv("SWOS_TEAM_SHARD");
+    int shard = 1, total = 1, eligible = 0;
+    char extra;
+    if (part && (sscanf(part, "%2d/%2d%c", &shard, &total, &extra) != 2 ||
+                 shard < 1 || shard > total || total > 32)) {
+        fprintf(stderr, "[custom-team] expected SWOS_TEAM_SHARD=i/n with 1 <= i <= n <= 32\n");
+        return 0;
+    }
+    if (!kit_round_trip()) {
+        fprintf(stderr, "[custom-team] kit round trip failed\n");
+        return 0;
+    }
+    fprintf(stderr, "[custom-team] 256 kit transitions passed, shard %d/%d\n", shard, total);
     int32_t country, i, db, teamsSeen = 0, failed = 0, idsOk = TeamDb_SelfTest();
+    int32_t checked[2] = {0, 0};
     const TeamDbEntry *e;
 
     /* The world being played's teams, and -- a world on (SWOS_WORLD=2627) -- 96/97's too: a
@@ -1005,6 +1047,8 @@ int32_t CustomTeam_SelfTest(void)
 
             if (team.team.countryNumber != country)
                 continue;                           /* a record filed under another country's number */
+            if ((eligible++ % total) != shard - 1) continue;
+            checked[db]++;
             teamsSeen++;
             if (!CustomTeam_Allowed(&team))
                 bad |= 1;
@@ -1098,9 +1142,12 @@ int32_t CustomTeam_SelfTest(void)
             }
         }
     }
+    fprintf(stderr, "[custom-team] %s: %d teams\n", World_Tag(), (int)checked[0]);
+    if (World_Current() != WORLD_9697)
+        fprintf(stderr, "[custom-team] 9697: %d teams\n", (int)checked[1]);
     fprintf(stderr, "[custom-team] self-test: %d teams of the database%s, %d failed\n", (int)teamsSeen,
             World_Current() != WORLD_9697 ? "s (the world's and 96/97's)" : "", (int)failed);
-    return idsOk && teamsSeen > 0 && failed == 0;
+    return idsOk && checked[0] > 0 && (World_Current() == WORLD_9697 || checked[1] > 0) && failed == 0;
 }
 
 /* ======================================================================
