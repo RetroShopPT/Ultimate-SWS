@@ -207,6 +207,31 @@ const TeamDbEntry *TeamDb_Team(int32_t country, int32_t ordinal)    { return tea
 const TeamDbEntry *TeamDb_Entry9697(int32_t country, int32_t index) { return entry_in(1, country, index); }
 const TeamDbEntry *TeamDb_Team9697(int32_t country, int32_t ordinal) { return team_in(1, country, ordinal); }
 
+/* A completed database already contains the authoritative ids. Search
+ * those records directly. For a partial database or duplicate id, preserve
+ * the ordinary loader's precedence. Keep no pointers across invalidation. */
+static int loaded_id(const struct Country *countries, const char *uuid, const TeamDbEntry **result)
+{
+    const TeamDbEntry *match = NULL;
+    for (int32_t n = 0; n < kCountries; ++n) {
+        const struct Country *c = &countries[n];
+        if (n != kOwnCustoms && !c->entries && !c->absent)
+            return 0;
+    }
+    for (int32_t n = 0; n < kCountries; ++n) {
+        const struct Country *c = &countries[n];
+        for (int32_t i = 0; i < c->count; ++i) {
+            if (strcmp(c->entries[i].ids.uuid, uuid) != 0)
+                continue;
+            if (match)
+                return 0;
+            match = &c->entries[i];
+        }
+    }
+    *result = match;
+    return 1;
+}
+
 /* A 96/97 team's id says which it is (TeamDb_DerivedTeamFind), so its country's file alone is
  * read. Otherwise every file until it is found: on the original Xbox, which read them one after
  * another for 8 s when a lobby's team screen asked for the player's own team, longer than the
@@ -215,6 +240,11 @@ static const TeamDbEntry *uuid_in(int32_t of9697, const char *uuid)
 {
     int32_t country, i;
 
+    const int32_t world = (int32_t)World_Current();
+    const int32_t db = of9697 || world == WORLD_9697 ? 0 : 1;
+    const TeamDbEntry *loaded;
+    if ((!db || s_heldWorld == world) && loaded_id(s_country[db], uuid, &loaded))
+        return loaded;
     if (TeamDb_DerivedTeamFind(uuid, &country, &i)) {
         const TeamDbEntry *e = team_in(of9697, country, i);
         if (e && strcmp(e->ids.uuid, uuid) == 0)
@@ -236,6 +266,27 @@ const TeamDbEntry *TeamDb_ByUuid(const char *uuid)
     return e || World_Current() == WORLD_9697 ? e : uuid_in(1, uuid);
 }
 
+/* Exercise hits, misses and fallback without changing a real team or its cache. */
+static int loaded_id_test(void)
+{
+    struct Country countries[kCountries] = {0};
+    TeamDbEntry entry = {0};
+    const TeamDbEntry *found = NULL;
+    strcpy(entry.ids.uuid, "fixture");
+    for (int32_t n = 0; n < kCountries; ++n)
+        countries[n].absent = n != kOwnCustoms;
+    countries[0] = (struct Country){ .entries = &entry, .count = 1 };
+    if (!loaded_id(countries, "fixture", &found) || found != &entry)
+        return 0;
+    if (!loaded_id(countries, "unknown", &found) || found)
+        return 0;
+    countries[1] = countries[0];
+    if (loaded_id(countries, "fixture", &found))
+        return 0;
+    countries[1] = (struct Country){0};
+    return !loaded_id(countries, "fixture", &found) && !loaded_id(countries, "unknown", &found);
+}
+
 int32_t TeamDb_SelfTest(void)
 {
     /* The formula itself, against Python's uuid.uuid5 (scripts/assign_team_uuids.py). */
@@ -246,6 +297,11 @@ int32_t TeamDb_SelfTest(void)
     };
     int32_t country, i, p, teams = 0, ids = 0, bad = 0;
     char want[TEAM_UUID_TEXT];
+
+    if (!loaded_id_test()) {
+        fprintf(stderr, "[team-db] in-memory lookup test failed\n");
+        return 0;
+    }
 
     for (i = 0; i < (int32_t)(sizeof k_known / sizeof k_known[0]); i++) {
         if (k_known[i].player < 0)
