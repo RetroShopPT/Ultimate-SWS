@@ -18,6 +18,8 @@ WAIT = {
 
 
 # Only compare metadata here. Never execute code downloaded by the monitor.
+# The entire Studio subtree is shared, including the build script and test receiver.
+STUDIO_TREE = "210dfff3a73e44087a9acb2669a49f18ce14a28d"
 BUNDLE_CHECK = "a18a9098cbffd9855832574af2354c7d666c125b"
 UPDATES = {
     "Ultimate-SWS": {
@@ -55,6 +57,14 @@ def check(repo):
         if repo in PORTS[2:]:
             modules["mac_wait"] = WAIT
         changed = []
+        root = api(f"{repo}/git/trees/{sha}")
+        if root.get("truncated"):
+            raise ValueError("Incomplete root tree")
+        studio = next((f["sha"] for f in root["tree"]
+                       if f["path"] == "Studio" and f["type"] == "tree"), None)
+        report["studio_tree"] = studio
+        if studio != STUDIO_TREE:
+            changed.append("Studio")
         for module, expected in modules.items():
             items = api(f"{repo}/contents/shared/{module}?ref={sha}")
             actual = {f["name"]: f["sha"] for f in items if f["type"] == "file"}

@@ -13,6 +13,12 @@ class MonitorTests(unittest.TestCase):
         repo = path.split("/")[0]
         if "/git/ref/" in path:
             return {"object": {"sha": "commit"}}
+        if path.endswith("/git/trees/commit"):
+            if self.modify == "truncated":
+                return {"truncated": True, "tree": []}
+            digest = "changed" if self.modify == "Studio" else monitor.STUDIO_TREE
+            item = dict(path="Studio", type="tree", sha=digest)
+            return {"tree": [] if self.modify == "missing" else [item]}
         self.assertTrue(path.endswith("?ref=commit"))
         target = path.split("/contents/")[1].split("?")[0]
         if target in monitor.UPDATES[repo]:
@@ -31,6 +37,18 @@ class MonitorTests(unittest.TestCase):
                     result = monitor.check(repo)
                     self.assertEqual(result["status"], "review")
                     self.assertEqual(result["changed"], [path])
+
+    def test_studio(self):
+        for repo in monitor.PORTS:
+            with self.subTest(repo=repo), patch.object(monitor, "api", side_effect=self.fixture):
+                self.modify = None
+                self.assertEqual(monitor.check(repo)["studio_tree"], monitor.STUDIO_TREE)
+                for self.modify in ("Studio", "missing"):
+                    result = monitor.check(repo)
+                    self.assertEqual(result["status"], "review")
+                    self.assertEqual(result["changed"], ["Studio"])
+                self.modify = "truncated"
+                self.assertEqual(monitor.check(repo)["status"], "incomplete")
 
     def test_unreachable(self):
         with patch.object(monitor, "api", side_effect=OSError()):
