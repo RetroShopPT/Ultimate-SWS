@@ -49,11 +49,15 @@ For parallel tests, set `SWOS_TEAM_SHARD=i/n` on each worker. Use identical inpu
 | `SWOS_METAL_QUEUE=auto` | Default. Use three drawables with VSync at 90 Hz or above, two at other known rates or with VSync off. Keep the system depth if the rate is unknown. |
 | `SWOS_METAL_QUEUE=system` | Keep Core Animation’s initial drawable count. |
 | `SWOS_METAL_QUEUE=2` or `3` | Force a depth for an A/B comparison. |
+| `SWOS_METAL_WAIT=auto` | Default. Use a macOS one-shot timer in a focused Metal window when software pacing is needed. The game clock and the chosen VSync mode stay the same. |
+| `SWOS_METAL_WAIT=sdl` | Restore the previous SDL sleep for comparison. This works with either renderer. |
 | `SWOS_METAL_STATS=1` | Report the median, P95, P99 and maximum over each group of 240 CPU submission intervals. The native Metal renderer also reports P99 time waiting for a drawable. |
 
 The renderer checks the display every two seconds and on the next frame after a display, window or renderer change. Losing focus or minimising the window discards the partial sample window. Sampling restarts on return, so time spent away from the game does not inflate the next report. Both native and SDL Metal paths respect the selected VSync mode. The measurements include application scheduling and rendering time. They cannot establish controller-to-screen latency.
 
 Run `make test-metal-pacing` without any game data to check queue decisions, forced modes, the unknown-rate fallback, sample resets and percentile boundaries. For a live comparison, repeat the same saved replay with `--view-replay=/path/to/file.SRP --replay-window` and switch between `--renderer=accel` and `--renderer=sdl`. Check the reported driver, refresh rate and replay frame count on each run.
+
+The macOS timer runs only for the current frame. The SDL fallback takes over automatically on a timer error. For timings and the exact replay comparison, see [the Mac test notes](tests/metal-pacing-checks.md).
 
 ### Verify the shared policy
 

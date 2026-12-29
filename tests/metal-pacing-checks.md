@@ -35,4 +35,31 @@ The lookup test used two builds with the same kit fix and data. Each run covered
 | Previous first | 53.96 s | 5.86 s |
 | In-memory first | 54.15 s | 6.86 s |
 
-The speedup applies to this database test. Game frame rate, physical scanout, controller latency and real internet play require separate measurements. The two replays used the SDL dummy video driver. Metal was tested separately without a window.
+The speedup applies to this database test. Game frame rate, physical scanout, controller latency and real internet play require separate measurements. The two headless replays used the SDL dummy video driver. See below for the separate windowed checks.
+
+## Windowed replay on a 120 Hz display
+
+The same 682-frame, 50 Hz recording also ran to completion in a window on the M1 Pro. Vertical sync was on, the queue held three drawables and SDL used dummy audio. The display rate is independent of the 20 ms game period. The remote launch context matters because macOS can defer short sleeps under load.
+
+To compare both waits on a single build, use a local replay with the corresponding data installed. Repeat with `--renderer=sdl` to check the SDL Metal path.
+
+```sh
+for timer in sdl auto
+do
+  SDL_AUDIODRIVER=dummy SWOS_METAL_WAIT="$timer" SWOS_METAL_STATS=1 SWOS_PRESENT_STATS=1 \
+    "$app" --view-replay="$REPLAY" --replay-window --world=2627 --scale=2 --vsync=on --renderer=accel
+done
+```
+
+Each cell lists consecutive complete windows of 240 CPU submission intervals in milliseconds. One replay frame can produce multiple presentations. The final partial window is omitted.
+
+| Run | P50 (ms) | P95 (ms) | P99 (ms) |
+| --- | --- | --- | --- |
+| Native before | 19.120 / 31.333 | 153.402 / 152.281 | 159.984 / 156.571 |
+| Native after | 20.050 / 20.026 | 23.430 / 22.651 | 25.900 / 30.465 |
+| SDL Metal before | 22.705 / 34.846 / 18.426 | 141.491 / 142.341 / 139.352 | 148.229 / 147.114 / 153.626 |
+| SDL Metal after | 20.058 / 19.966 | 24.598 / 23.976 | 30.674 / 30.043 |
+| Same binary, native with SDL wait | 19.990 / 21.270 | 145.142 / 152.151 | 154.050 / 155.058 |
+| Same binary, native with macOS timer | 20.019 / 19.992 | 25.536 / 20.761 | 34.972 / 27.247 |
+
+The last two runs changed only the wait setting. The separate 250-interval presentation log still showed large spikes during startup, including 725.58 ms in the first native run with the new timer. The focused windows above do not describe the entire launch. These tests measure CPU submission cadence. They do not measure display scanout or button-to-screen latency.

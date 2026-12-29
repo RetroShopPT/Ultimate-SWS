@@ -441,6 +441,8 @@ static int           s_vsync_enabled;
 #if defined(__APPLE__) && !defined(SWOS_MACOS_GL) && !defined(SWOS_IOS_BUILD)
 #include <TargetConditionals.h>
 #if !TARGET_OS_IPHONE
+#include "metal_wait.h"
+static SwosFrameTimer metal_timer = SWOS_FRAME_TIMER_INIT;
 extern void SwosMetal_Configure(SDL_Renderer *, int, int, int);
 extern void SwosMetal_Sample(void);
 extern void SwosMetal_Restart(void);
@@ -471,6 +473,10 @@ static Uint32 next_display_check;
 static void refresh_metal_queue(int init)
 {
     if (!s_renderer_is_hw && !s_gpu) return;
+    if (init) {
+        const char *wait = getenv("SWOS_METAL_WAIT");
+        swos_timer_reset(&metal_timer, wait && !strcmp(wait, "sdl"));
+    }
     const Uint32 now = SDL_GetTicks();
     if (!init && !metal_refresh_pending && !SDL_TICKS_PASSED(now, next_display_check)) return;
     const Uint32 flags = SDL_GetWindowFlags(s_window);
@@ -1301,6 +1307,9 @@ int Platform_Init(const PlatformInitOptions *opts)
 
 void Platform_Shutdown(void)
 {
+#ifdef SWOS_METAL_DESKTOP
+    swos_timer_reset(&metal_timer, 1);
+#endif
 #ifdef __amigaos4__
     /* SDL_RemoveTimer does not wait for a callback already running: the 50 Hz one could be inside
      * AudioSDL_Tick (SDL_GetQueuedAudioSize) as AudioSDL_Shutdown closed the device -- a DSI in the
@@ -3567,7 +3576,21 @@ int Platform_Present(void)
          * rest, and run what is left back to back. */
         s_next_frame_perf = now - (Uint64)(frame_perf * (s_catchup_frames - 1));
     } else {
-        /* Sleep almost-to-deadline, leaving a 2 ms margin for the spin. */
+        /* A background launcher can coalesce a short macOS sleep into
+         * multiple refresh periods. Use a one-shot only in a focused Metal
+         * window. Never request a longer wait after an interrupted timer. */
+#ifdef SWOS_METAL_DESKTOP
+        if ((s_gpu || s_renderer_is_hw) && !metal_inactive && !metal_refresh_pending &&
+            !metal_timer.disabled && s_next_frame_perf > now) {
+            const double seconds = (double)(s_next_frame_perf - now) / (double)s_perf_freq;
+            if (seconds > 0.001 && seconds <= 1.0) {
+                int ok = swos_timer_wait(&metal_timer, 1, (int64_t)((seconds - 0.001) * 1e9));
+                if (!ok) fprintf(stderr, "[metal] frame timer unavailable, using SDL\n");
+                now = SDL_GetPerformanceCounter();
+            }
+        }
+#endif
+        /* SDL fallback. This also covers a timer that returned early. */
         const Uint64 spin_margin = (Uint64)((double)s_perf_freq * 0.002);
         if (s_next_frame_perf > now + spin_margin) {
             double secs = (double)(s_next_frame_perf - now - spin_margin)
@@ -3575,8 +3598,7 @@ int Platform_Present(void)
             Uint32 ms = (Uint32)(secs * 1000.0);
             if (ms > 0) SDL_Delay(ms);
         }
-        /* Spin out the remainder. SDL_Delay typically wakes 0–2 ms late
-         * with TIMER_RESOLUTION=1; this loop is at most ~2 ms of spin. */
+        /* Spin only for the remainder of this deadline. */
         while (SDL_GetPerformanceCounter() < s_next_frame_perf) {
             /* tight loop — SDL_GetPerformanceCounter is a CPU register read */
         }

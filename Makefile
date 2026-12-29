@@ -1082,6 +1082,8 @@ test-metal-pacing:
 test-metal-offscreen:
 	@set -eu; tmp=$$(mktemp -d "$${TMPDIR:-/tmp}/sws-gpu.XXXXXXXX"); \
 	trap 'rm -f "$$tmp/test"; rmdir "$$tmp"' EXIT; \
+	$(CC) -std=gnu11 -O2 -Wall -Wextra -Werror -Isrc tests/metal_wait.c -o "$$tmp/test"; \
+	"$$tmp/test"; \
 	$(CC) -O2 -Wall -Wextra -Werror -fobjc-arc tests/metal_offscreen.m \
 	    -framework Foundation -framework QuartzCore -framework Metal -o "$$tmp/test"; \
 	"$$tmp/test"
