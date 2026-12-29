@@ -4,6 +4,9 @@
  */
 #ifdef SWOS_SDL_BUILD
 #include "chat_font.h"
+#ifdef __APPLE__
+#include "swos_io.h"
+#endif
 #include "gfx.h"
 
 #include <stdio.h>
@@ -336,9 +339,20 @@ int32_t ChatFont_SelfTest(void)
             fprintf(stderr, "[chat-selftest] FAIL: no sheet at 24 px\n");
             fails++;
         } else {
-            stbi_write_png("chat_selftest.png", w, h, 1, alpha, w);
-            fprintf(stderr, "[chat-selftest] sheet %dx%d at 24 px, line %d, ascent %d -> chat_selftest.png\n",
-                    w, h, F.lineHeight, F.ascent);
+            const char *output = "chat_selftest.png";
+#ifdef __APPLE__
+            /* The working directory can be the signed app's Resources folder. */
+            char path[1100];
+            const char *dir = swos_user_dir();
+            int len = snprintf(path, sizeof path, "%s/chat_selftest.png", dir);
+            output = dir[0] == '/' && len > 0 && (size_t)len < sizeof path ? path : NULL;
+#endif
+            if (output && stbi_write_png(output, w, h, 1, alpha, w)) {
+                fprintf(stderr, "[chat-selftest] sheet %dx%d at 24 px, line %d, ascent %d -> %s\n",
+                        w, h, F.lineHeight, F.ascent, output);
+            } else {
+                fprintf(stderr, "[chat-selftest] diagnostic PNG unavailable\n");
+            }
             free(alpha);
         }
     }

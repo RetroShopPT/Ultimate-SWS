@@ -19,6 +19,32 @@ make -j4 macos-arm64-app
 
 The native app is built at `bin/SWOS.app` and displays **Ultimate SWS**. Use `make macos-app` for the upstream universal build target. Local builds require your own signing and distribution setup.
 
+## Updates on Mac
+
+In builds with Sparkle, open **Ultimate SWS → Check for Updates…** after saving your game. By default, checks are manual and only stable updates are offered. Turn on **Automatically Check for Updates** for periodic checks. **Include Beta Updates** adds previews to the next check. Turning it off keeps the installed version until a newer stable one is available.
+
+If the menu is missing, your build uses manual installation. Keep your assets and profile outside the app before replacing it. This experimental branch includes the integration and tests. It does not publish a release or supply a signing identity.
+
+### Build with Sparkle 2
+
+With Sparkle 2.10.1 the default minimum is macOS 12. Ordinary builds keep macOS 11. Use the [Sparkle tools](https://sparkle-project.org/documentation/) for a dedicated Ultimate SWS feed and key pair. Keep the private key in your signing environment. Export the following variables before building.
+
+| Variable | Required value |
+| --- | --- |
+| `SPARKLE_SDK` | Absolute directory containing Sparkle.xcframework and LICENSE, without spaces |
+| `SWOS_FEED_URL` | HTTPS URL of the Ultimate SWS appcast |
+| `SWOS_PUBLIC_KEY` | Base64 public EdDSA key for this app |
+| `SWOS_BUILD` | Positive integer higher than the installed CFBundleVersion |
+
+```sh
+python3 -B tests/test_sparkle.py
+bash tests/check_mac_updates.sh
+make -j4 SWOS_SPARKLE=1 macos-arm64-app
+python3 -B shared/sparkle/check_bundle.py bin/SWOS.app --bundle-id pt.retroshop.ultimatesws --feed-url "$SWOS_FEED_URL"
+```
+
+The build checks the bundle ID, feed, public key format, embedded framework and linkage. The menu test uses an isolated identity and no downloads. Before distribution, sign and notarize the app, sign the archive with Sparkle, and test the upgrade from the prior build on an isolated Mac profile. Keep the stable channel untagged and use `beta` for preview builds.
+
 ## Use your own data
 
 Prepare your game data with the [setup guide](INSTALL.md). Set `SWOS_ASSETS` to your prepared assets folder or place that folder at `~/Library/Application Support/UltimateSWS/assets`. Launch from the Terminal with the following command after replacing the example path.
@@ -75,7 +101,7 @@ python3 scripts/check_shared_pacing.py ../Lotus2Recomp ../DonPachi-Recomp ../off
 | [DonPachi](https://github.com/RetroShopPT/DonPachi-Recomp/tree/experimental/shared-metal-pacing) | `experimental/shared-metal-pacing` | macOS queue and optional focused wait |
 | [Off Road](https://github.com/RetroShopPT/offroad-recomp/tree/experimental/shared-metal-pacing) | `experimental/shared-metal-pacing` | SDL3 wait adapter and ghost comparison |
 
-Run `python3 scripts/monitor_ports.py` with GitHub CLI authenticated to check the four experimental branches remotely. Each check pins reads to a single commit per repository. It compares the shared policy and tests with reviewed Git blobs, plus the macOS timer and its test in DonPachi and Off Road. The JSON result reports `review` for differences or missing files and `incomplete` for failed reads. Both return a nonzero exit code. Review and test intentional changes before updating the expected IDs. This read-only check measures source integrity. Gameplay and latency require separate trials.
+Run `python3 scripts/monitor_ports.py` with GitHub CLI authenticated to check the four experimental branches remotely. Each check pins reads to a single commit per repository. It compares the shared policy and tests with reviewed Git blobs, plus the macOS timer and its test in DonPachi and Off Road. It also checks eight selected Sparkle source and configuration files across the four ports. The JSON result reports `review` for differences or missing files and `incomplete` for failed reads. Both return a nonzero exit code. Review and test intentional changes before updating the expected IDs. This read-only check measures source integrity. Gameplay and latency require separate trials.
 
 The shared policy controls presentation only. The simulation rate, input handling and game data stay with each port.
 

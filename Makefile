@@ -333,7 +333,8 @@ else ifeq ($(UNAME_S),Darwin)
 # SDL2.framework still loads on. Override with MACOS_MIN=12.0 etc. if
 # you only need to target newer systems.
 MACOS_ARCH ?= $(shell uname -m)
-MACOS_MIN  ?= 11.0
+# Sparkle 2.10.1 requires Monterey. Keep Big Sur for ordinary builds.
+MACOS_MIN  ?= $(if $(filter 1,$(SWOS_SPARKLE)),12.0,11.0)
 ARCHFLAGS := -arch $(MACOS_ARCH) -mmacosx-version-min=$(MACOS_MIN)
 else ifeq ($(GCC_MACHINE),x86_64-w64-mingw32)
 ARCHFLAGS :=
@@ -918,6 +919,24 @@ endif
 # merging OpenSWOS's never conflicts here. OpenSWOS has none.
 -include fork.mk
 
+# Opt in explicitly. The standard build has no Sparkle dependency.
+ifeq ($(SWOS_SPARKLE),1)
+ifneq ($(BUILD_OS),macos)
+$(error SWOS_SPARKLE requires a native macOS build)
+endif
+SPARKLE_FW := $(SPARKLE_SDK)/Sparkle.xcframework/macos-arm64_x86_64
+ifeq ($(wildcard $(SPARKLE_FW)/Sparkle.framework/Sparkle),)
+$(error Set SPARKLE_SDK to the Sparkle 2 distribution directory without spaces)
+endif
+export SWOS_FEED_URL SWOS_PUBLIC_KEY SWOS_BUILD SPARKLE_SDK
+CFLAGS += -DSWOS_SPARKLE=1 -F$(SPARKLE_FW)
+# The packed structures require classic relocations on Monterey and later.
+LDFLAGS += -Wl,-no_fixup_chains
+LDLIBS += -F$(SPARKLE_FW) -framework Sparkle -framework AppKit
+OBJECTS += $(OBJDIR)/mac_updates.o
+DEPS += $(OBJDIR)/mac_updates.d
+endif
+
 # ---- A changed flag rebuilds everything ----
 # make compares TIMESTAMPS, not flags. Toggling a -D (SWOS_TEST_NO_INJURIES_CARDS,
 # say) used to relink the old objects, and hand back a binary with the old flag in
@@ -1143,11 +1162,14 @@ macos-arm64:
 macos-app: macos-universal
 macos-arm64-app: macos-arm64
 macos-app macos-arm64-app:
+ifeq ($(SWOS_SPARKLE),1)
+	@python3 -B scripts/configure_sparkle.py --validate
+endif
 	@test "$$(uname -s)" = Darwin || { \
 	    echo "macos-app: must run on macOS (got $$(uname -s))" >&2; \
 	    exit 1; }
 	@echo "==> [macos-app] Assembling $(BINDIR)/SWOS.app"
-	@APP=$(BINDIR)/SWOS.app; \
+	@set -e; APP=$(BINDIR)/SWOS.app; \
 	  rm -rf $$APP; \
 	  mkdir -p $$APP/Contents/MacOS \
 	           $$APP/Contents/Frameworks \
@@ -1171,6 +1193,7 @@ macos-app macos-arm64-app:
 	  echo "$$INFO_PLIST_CONTENT" > $$APP/Contents/Info.plist; \
 	  xattr -cr $$APP 2>/dev/null || true; \
 	  echo ""; \
+	  if [ "$(SWOS_SPARKLE)" = 1 ]; then python3 -B scripts/configure_sparkle.py "$$APP"; fi; \
 	  echo "==> bin/SWOS.app ready"; \
 	  echo "    archs: $$(lipo -info $$APP/Contents/MacOS/SWOS 2>/dev/null | sed 's/^.*: //')"; \
 	  echo "    size:  $$(du -sh $$APP | cut -f1)"; \

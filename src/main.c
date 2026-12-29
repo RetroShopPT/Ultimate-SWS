@@ -2170,6 +2170,11 @@ int main(int argc, char **argv)
         SDL_Quit();
         return 1;
     }
+#if defined(SWOS_SPARKLE) && SWOS_SPARKLE
+    /* SDL has now created the Cocoa application menu. */
+    extern void swos_install_updates(void);
+    swos_install_updates();
+#endif
     {   /* (launcher options, agent A) the window's: the pointer and the centring */
         extern void MouseCursors_Apply(int32_t style);
         extern void Platform_SetAutoCentering(int on);
