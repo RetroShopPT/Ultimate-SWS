@@ -50,14 +50,15 @@ static int                   s_readW, s_readH;
 static SwosSamples stats;
 static int sample_enabled, native_stats;
 static uint64_t acquire_ticks;
-static int last_hz, last_depth;
+static int last_hz, last_depth, last_sync;
+static __weak CAMetalLayer *tracked_layer;
 static NSUInteger original_depth;
 
 void SwosMetal_Configure(SDL_Renderer *renderer, int hz, int sync, int init)
 {
     if (init) {
         sample_enabled = 0;
-        native_stats = renderer == NULL;
+        tracked_layer = nil;
     }
     CAMetalLayer *layer = s_layer;
     if (renderer) {
@@ -65,8 +66,14 @@ void SwosMetal_Configure(SDL_Renderer *renderer, int hz, int sync, int init)
         if (SDL_GetRendererInfo(renderer, &info) || !info.name || strcmp(info.name, "metal")) return;
         layer = (__bridge CAMetalLayer *)SDL_RenderGetMetalLayer(renderer);
     }
-    if (!layer) return;
-    if (init) {
+    if (!layer) {
+        sample_enabled = 0;
+        tracked_layer = nil;
+        return;
+    }
+    if (tracked_layer != layer) {
+        tracked_layer = layer;
+        native_stats = renderer == NULL;
         original_depth = layer.maximumDrawableCount;
         last_hz = last_depth = -1;
         const char *trace = getenv("SWOS_METAL_STATS");
@@ -75,14 +82,22 @@ void SwosMetal_Configure(SDL_Renderer *renderer, int hz, int sync, int init)
     }
     int depth = swos_drawables(getenv("SWOS_METAL_QUEUE"), hz, sync);
     if (!depth) depth = (int)original_depth;
-    if (hz == last_hz && depth == last_depth && layer.maximumDrawableCount == (NSUInteger)depth) return;
+    if (hz == last_hz && sync == last_sync && depth == last_depth &&
+        layer.maximumDrawableCount == (NSUInteger)depth) return;
     if ((depth == 2 || depth == 3) && layer.maximumDrawableCount != (NSUInteger)depth)
         layer.maximumDrawableCount = depth;
     last_hz = hz;
+    last_sync = sync;
     last_depth = depth;
-    stats = (SwosSamples){0};
+    swos_restart(&stats);
     fprintf(stderr, "[metal] path=%s display=%dHz sync=%d drawables=%lu\n",
             renderer ? "SDL" : "native", hz, sync, (unsigned long)layer.maximumDrawableCount);
+}
+
+void SwosMetal_Restart(void)
+{
+    swos_restart(&stats);
+    acquire_ticks = 0;
 }
 
 void SwosMetal_Sample(void)
@@ -92,7 +107,7 @@ void SwosMetal_Sample(void)
     if (native_stats) qsort(stats.acquired, SWOS_SAMPLE_COUNT, sizeof(uint64_t), swos_compare);
     const double ms = 1000.0 / SDL_GetPerformanceFrequency();
     fprintf(stderr, "[metal] n=%d submit_interval_ms p50=%.3f p95=%.3f p99=%.3f max=%.3f",
-        SWOS_SAMPLE_COUNT, swos_percentile(stats.intervals,50)*ms, swos_percentile(stats.intervals,95)*ms,
+        SWOS_SAMPLE_COUNT, ump_median_sorted(stats.intervals, SWOS_SAMPLE_COUNT)*ms, swos_percentile(stats.intervals,95)*ms,
         swos_percentile(stats.intervals,99)*ms, swos_percentile(stats.intervals,100)*ms);
     if (native_stats) fprintf(stderr, " nextDrawable_p99_ms=%.3f", swos_percentile(stats.acquired,99)*ms);
     fputc('\n', stderr);

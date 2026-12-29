@@ -1073,7 +1073,17 @@ macos-universal:
 test-metal-pacing:
 	@set -eu; tmp=$$(mktemp -d "$${TMPDIR:-/tmp}/sws-pacing.XXXXXXXX"); \
 	trap 'rm -f "$$tmp/test"; rmdir "$$tmp"' EXIT; \
+	$(CC) -std=c11 -O2 -Wall -Wextra -Werror shared/metal_pacing/test_ump.c -o "$$tmp/test"; \
+	"$$tmp/test"; \
 	$(CC) -std=c11 -O2 -Wall -Wextra -Werror -Isrc tests/metal_pacing.c -o "$$tmp/test"; \
+	"$$tmp/test"
+
+.PHONY: test-metal-offscreen
+test-metal-offscreen:
+	@set -eu; tmp=$$(mktemp -d "$${TMPDIR:-/tmp}/sws-gpu.XXXXXXXX"); \
+	trap 'rm -f "$$tmp/test"; rmdir "$$tmp"' EXIT; \
+	$(CC) -O2 -Wall -Wextra -Werror -fobjc-arc tests/metal_offscreen.m \
+	    -framework Foundation -framework QuartzCore -framework Metal -o "$$tmp/test"; \
 	"$$tmp/test"
 
 # ---- macOS .app bundle ------------------------------------------- *

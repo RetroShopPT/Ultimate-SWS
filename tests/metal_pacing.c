@@ -16,11 +16,25 @@ int main(void) {
         assert(swos_sample(&s,now,i)==(i==240));
     }
     qsort(s.intervals,240,sizeof(uint64_t),swos_compare);
+    assert(swos_percentile(s.intervals, 0)==0);
+    assert(swos_percentile(s.intervals, 101)==0);
+    assert(swos_percentile(NULL, 95)==0);
     assert(swos_percentile(s.intervals,50)==120);
+    assert(ump_median_sorted(s.intervals, SWOS_SAMPLE_COUNT)==120.5);
     assert(swos_percentile(s.intervals,95)==228);
     assert(swos_percentile(s.intervals,99)==238);
     assert(swos_percentile(s.intervals,100)==240);
     assert(!swos_sample(&s,now+1,3) && s.count==1);
     assert(!swos_sample(&s,now,1) && s.count==0);
+    assert(!swos_sample(&s, 1, 0) && !s.count);
+    swos_restart(&s);
+    assert(!swos_sample(&s, 0, 0));
+    assert(!swos_sample(&s, 1, 0) && s.count == 1);
+    swos_restart(&s);
+    assert(!swos_sample(&s, 1000000, 0) && !s.count);
+    for (unsigned i = 1; i <= 2 * SWOS_SAMPLE_COUNT; ++i) {
+        assert(swos_sample(&s, 1000000 + 2*i, i) == (i % SWOS_SAMPLE_COUNT == 0));
+    }
+    assert(s.intervals[0] == 2 && s.acquired[0] == 241 && s.acquired[239] == 480);
     puts("PASS 724 display/sync pairs, overrides, reset and interval percentiles");
 }

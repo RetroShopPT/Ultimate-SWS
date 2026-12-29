@@ -10,7 +10,7 @@ This branch adds native ARM64 packaging, adaptive Metal buffering for ProMotion 
 Use the Xcode command line tools and the SDL2 framework. Place SDL2.framework in /Library/Frameworks or set `SDL2_MACOS_FW` to its parent directory. Use a path without spaces.
 
 ```sh
-git clone https://github.com/RetroShopPT/Ultimate-SWS.git
+git clone --branch experimental/shared-metal-pacing https://github.com/RetroShopPT/Ultimate-SWS.git
 cd Ultimate-SWS
 git submodule update --init --recursive
 make test-metal-pacing
@@ -38,9 +38,27 @@ The Mac profile lives in `~/Library/Application Support/UltimateSWS`. The app us
 | `SWOS_METAL_QUEUE=2` or `3` | Force a depth for an A/B comparison. |
 | `SWOS_METAL_STATS=1` | Report the median, P95, P99 and maximum over each group of 240 CPU submission intervals. The native Metal renderer also reports P99 time waiting for a drawable. |
 
-The window’s display is checked every two seconds during rendering. Both native and SDL Metal paths respect the selected VSync mode. The measurements include application scheduling and rendering time. They cannot establish controller-to-screen latency.
+The renderer checks the display every two seconds and on the next frame after a display, window or renderer change. Losing focus or minimising the window discards the partial sample window. Sampling restarts on return, so time spent away from the game does not inflate the next report. Both native and SDL Metal paths respect the selected VSync mode. The measurements include application scheduling and rendering time. They cannot establish controller-to-screen latency.
 
 Run `make test-metal-pacing` without any game data to check queue decisions, forced modes, the unknown-rate fallback, sample resets and percentile boundaries. For a live comparison, repeat the same saved replay with `--view-replay=/path/to/file.SRP --replay-window` and switch between `--renderer=accel` and `--renderer=sdl`. Check the reported driver, refresh rate and replay frame count on each run.
+
+### Verify the shared policy
+
+On an Apple Silicon Mac, run `make test-metal-offscreen` to check a real Metal layer and GPU texture readback without opening a window. This test cycles through 256 configurations and checks every pixel of each 64 × 32 render target. It does not measure scanout, ProMotion timing or input latency.
+
+The [shared C header](shared/metal_pacing/ump.h), Swift module map and portable tests are copied into each experimental checkout. To catch missing or divergent files, run the following command from Ultimate SWS with the other checkouts next to it. This reads local files only.
+
+```sh
+python3 scripts/check_shared_pacing.py ../Lotus2Recomp ../DonPachi-Recomp ../offroad-recomp
+```
+
+| Checkout | Branch | Coverage |
+| --- | --- | --- |
+| [Lotus 2](https://github.com/RetroShopPT/Lotus2Recomp/tree/experimental/nc29-shared-metal) | `experimental/nc29-shared-metal` | Opt-in NC-29 display path |
+| [DonPachi](https://github.com/RetroShopPT/DonPachi-Recomp/tree/experimental/shared-metal-pacing) | `experimental/shared-metal-pacing` | macOS queue and timing |
+| [Off Road](https://github.com/RetroShopPT/offroad-recomp/tree/experimental/shared-metal-pacing) | `experimental/shared-metal-pacing` | Offline diagnostics |
+
+The shared policy controls presentation only. The simulation rate, input handling and game data stay with each port.
 
 ## Credits and licensing
 

@@ -1,5 +1,6 @@
 #ifndef SWOS_METAL_PACING_H
 #define SWOS_METAL_PACING_H
+#include "../shared/metal_pacing/ump.h"
 #include <stdlib.h>
 #include <stdint.h>
 #include <string.h>
@@ -11,20 +12,30 @@ static inline int swos_drawables(const char *setting, int hz, int sync) {
         if (!strcmp(setting, "3")) return 3;
         return 0;
     }
-    if (hz <= 0) return 0;
-    return sync && hz >= 90 ? 3 : 2;
+    return ump_drawable_depth(hz, hz, sync, 0);
 }
 enum { SWOS_SAMPLE_COUNT = 240 };
 typedef struct {
     uint64_t intervals[SWOS_SAMPLE_COUNT], acquired[SWOS_SAMPLE_COUNT];
     uint64_t previous;
     unsigned count;
+    int started;
 } SwosSamples;
 
+/* Discard a partial window without clearing the arrays on the hot path.
+ * Every slot is overwritten before the next report. */
+static inline void swos_restart(SwosSamples *s) {
+    s->started = 0;
+    s->count = 0;
+}
 static inline int swos_sample(SwosSamples *s, uint64_t now, uint64_t wait) {
     uint64_t prev = s->previous;
     s->previous = now;
-    if (prev == 0 || now <= prev) { s->count = 0; return 0; }
+    if (!s->started || now <= prev) {
+        s->started = 1;
+        s->count = 0;
+        return 0;
+    }
     s->intervals[s->count] = now - prev;
     s->acquired[s->count] = wait;
     if (++s->count < SWOS_SAMPLE_COUNT) return 0;
@@ -36,6 +47,7 @@ static inline int swos_compare(const void *a, const void *b) {
     return (x>y)-(x<y);
 }
 static inline uint64_t swos_percentile(const uint64_t *sorted, unsigned pct) {
-    return sorted[(SWOS_SAMPLE_COUNT * pct + 99) / 100 - 1];
+    if (!sorted || !pct || pct > 100) return 0;
+    return sorted[ump_percentile_index(SWOS_SAMPLE_COUNT, pct)];
 }
 #endif

@@ -443,12 +443,41 @@ static int           s_vsync_enabled;
 #if !TARGET_OS_IPHONE
 extern void SwosMetal_Configure(SDL_Renderer *, int, int, int);
 extern void SwosMetal_Sample(void);
+extern void SwosMetal_Restart(void);
+static int metal_refresh_pending, metal_inactive;
+/* Window changes are pumped on the main thread. Reconfigure on the next
+ * frame, outside the event callback. Never count a focus gap as a stall. */
+static void metal_window_event(Uint8 event)
+{
+    switch (event) {
+    case SDL_WINDOWEVENT_FOCUS_LOST:
+    case SDL_WINDOWEVENT_FOCUS_GAINED:
+    case SDL_WINDOWEVENT_MINIMIZED:
+    case SDL_WINDOWEVENT_RESTORED:
+    case SDL_WINDOWEVENT_SIZE_CHANGED:
+#if SDL_VERSION_ATLEAST(2, 0, 18)
+    case SDL_WINDOWEVENT_DISPLAY_CHANGED:
+#endif
+        metal_refresh_pending = 1;
+        break;
+    default: break;
+    }
+}
+static void metal_sample(void)
+{
+    if (!metal_inactive && !metal_refresh_pending) SwosMetal_Sample();
+}
 static Uint32 next_display_check;
 static void refresh_metal_queue(int init)
 {
     if (!s_renderer_is_hw && !s_gpu) return;
     const Uint32 now = SDL_GetTicks();
-    if (!init && !SDL_TICKS_PASSED(now, next_display_check)) return;
+    if (!init && !metal_refresh_pending && !SDL_TICKS_PASSED(now, next_display_check)) return;
+    const Uint32 flags = SDL_GetWindowFlags(s_window);
+    const int inactive = (flags & SDL_WINDOW_MINIMIZED) || !(flags & SDL_WINDOW_INPUT_FOCUS);
+    if (init || metal_refresh_pending || inactive != metal_inactive) SwosMetal_Restart();
+    metal_inactive = inactive;
+    metal_refresh_pending = 0;
     next_display_check = now + 2000;
     const int d = SDL_GetWindowDisplayIndex(s_window);
     SDL_DisplayMode dm;
@@ -461,7 +490,8 @@ static void refresh_metal_queue(int init)
 #endif
 #ifndef SWOS_METAL_DESKTOP
 #define refresh_metal_queue(init) ((void)0)
-#define SwosMetal_Sample() ((void)0)
+#define metal_window_event(event) ((void)0)
+#define metal_sample() ((void)0)
 #endif
 /* SWOS_FRAME_SKIP=1: for a screen that holds every present to its own refresh, whatever
  * vsync says (the PortMaster handhelds' 60 Hz panels). DOS gameplay paces at 70 Hz, so
@@ -2346,7 +2376,15 @@ static void pump_events_any_thread(void)
              * click while the game loop unwinds. */
             AudioSDL_PauseAndClear();
             break;
+#ifdef SWOS_METAL_DESKTOP
+        case SDL_RENDER_DEVICE_RESET:
+        case SDL_RENDER_TARGETS_RESET:
+        case SDL_DISPLAYEVENT:
+            metal_refresh_pending = 1;
+            break;
+#endif
         case SDL_WINDOWEVENT:
+            metal_window_event(ev.window.event);
             check_display();                /* (another monitor: its shape, its refresh) */
             auto_centre(ev.window.event);   /* ([video] auto_centering) */
             if (ev.window.event == SDL_WINDOWEVENT_CLOSE) {
@@ -2963,7 +3001,7 @@ static void render_frame_gpu(int pump_full)
         Gfx_EndFrame();
         capture_presented_frame();
         GpuPresent_End();
-        if (pump_full) SwosMetal_Sample();
+        if (pump_full) metal_sample();
     }
     SDL_UnlockMutex(s_render_mtx);
 }
@@ -3126,7 +3164,7 @@ static void render_frame_impl(int pump_full)
     Gfx_EndFrame();
     capture_presented_frame();     /* after every draw, before the swap */
     SDL_RenderPresent(s_renderer);
-    if (pump_full && s_renderer_is_hw) SwosMetal_Sample();
+    if (pump_full && s_renderer_is_hw) metal_sample();
 
     SDL_UnlockMutex(s_render_mtx);
 }
