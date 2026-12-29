@@ -1069,6 +1069,13 @@ macos-universal:
 	@lipo -info $(BINDIR)/SWOS.macos
 	@echo "==> Universal binary: $(BINDIR)/SWOS.macos"
 
+.PHONY: test-metal-pacing
+test-metal-pacing:
+	@set -eu; tmp=$$(mktemp -d "$${TMPDIR:-/tmp}/sws-pacing.XXXXXXXX"); \
+	trap 'rm -f "$$tmp/test"; rmdir "$$tmp"' EXIT; \
+	$(CC) -std=c11 -O2 -Wall -Wextra -Werror -Isrc tests/metal_pacing.c -o "$$tmp/test"; \
+	"$$tmp/test"
+
 # ---- macOS .app bundle ------------------------------------------- *
 # Builds (or reuses) the universal binary, then assembles a complete
 # bin/SWOS.app drag-installable bundle that includes:
@@ -1077,7 +1084,7 @@ macos-universal:
 #     grafs_arcade/ sound/ data_json/) in Contents/Resources, where the
 #     startup goes after its chdir to the binary's dir (main.c: Contents/MacOS
 #     holds code alone in a signed, notarized bundle). NO save/ — saves go to a
-#     per-user dir (~/Library/Application Support/SWOS/save); see docs/SAVE.md.
+#     per-user dir (~/Library/Application Support/UltimateSWS/save); see docs/SAVE.md.
 #   - SDL2.framework bundled in Contents/Frameworks/ so end users
 #     don't need to install SDL2 themselves (the binary's -rpath
 #     already points at @executable_path/../Frameworks)
@@ -1096,9 +1103,9 @@ define INFO_PLIST_CONTENT
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0">
 <dict>
-    <key>CFBundleName</key>               <string>SWOS</string>
-    <key>CFBundleDisplayName</key>        <string>SWOS</string>
-    <key>CFBundleIdentifier</key>         <string>com.Baker76.SWOS</string>
+    <key>CFBundleName</key>               <string>Ultimate SWS</string>
+    <key>CFBundleDisplayName</key>        <string>Ultimate SWS</string>
+    <key>CFBundleIdentifier</key>         <string>pt.retroshop.ultimatesws</string>
     <key>CFBundleVersion</key>            <string>1.0</string>
     <key>CFBundleShortVersionString</key> <string>1.0</string>
     <key>CFBundlePackageType</key>        <string>APPL</string>
@@ -1113,7 +1120,17 @@ define INFO_PLIST_CONTENT
 endef
 export INFO_PLIST_CONTENT
 
+# The native target reuses the bundle layout and skips the Intel build.
+.PHONY: macos-arm64-app macos-arm64
+macos-arm64:
+	@test "$$(uname -s)" = Darwin && test -d "$(SDL2_MACOS_FW)/SDL2.framework" || { \
+	    echo "macos-arm64 requires macOS and SDL2_MACOS_FW pointing to the directory containing SDL2.framework" >&2; exit 1; }
+	$(MAKE) MACOS_ARCH=arm64 all
+	@lipo -verify_arch arm64 $(BINDIR)/SWOS.macos
+
 macos-app: macos-universal
+macos-arm64-app: macos-arm64
+macos-app macos-arm64-app:
 	@test "$$(uname -s)" = Darwin || { \
 	    echo "macos-app: must run on macOS (got $$(uname -s))" >&2; \
 	    exit 1; }
@@ -1132,8 +1149,9 @@ macos-app: macos-universal
 	  else \
 	    echo "    WARNING: SDL2.framework not found — user will need to install it system-wide" >&2; \
 	  fi; \
-	  echo "    copying $$(scripts/stage_runtime.sh $$APP/Contents/Resources \
-	        data grafs grafs_aga grafs_dos grafs_2020 grafs_arcade grafs_jag sound sound_dos data_json setup mods)"; \
+	  staged=$$(scripts/stage_runtime.sh $$APP/Contents/Resources \
+	        data grafs grafs_aga grafs_dos grafs_2020 grafs_arcade grafs_jag sound sound_dos data_json setup mods) || exit 1; \
+	  echo "    copying $$staged"; \
 	  if   [ -f SWOS.icns ];           then cp SWOS.icns           $$APP/Contents/Resources/; \
 	  elif [ -f $(BINDIR)/SWOS.icns ]; then cp $(BINDIR)/SWOS.icns $$APP/Contents/Resources/; \
 	  else echo "    (no SWOS.icns — Finder will use the default app icon)"; fi; \

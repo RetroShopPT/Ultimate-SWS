@@ -16,10 +16,10 @@
 #define PROJECT_IDENTITY_H
 
 /* The name, as the player reads it (window title, build line, messages). */
-#define PROJECT_NAME            "OpenSWOS"
-#define PROJECT_NAME_UPPER      "OPENSWOS"          /* (the game's menus: capitals) */
+#define PROJECT_NAME            "Ultimate SWS"
+#define PROJECT_NAME_UPPER      "ULTIMATE SWS"          /* (the game's menus: capitals) */
 /* Where it lives (the setup's About window). */
-#define PROJECT_URL             "github.com/benbaker76/OpenSWOS"
+#define PROJECT_URL             "github.com/RetroShopPT/Ultimate-SWS"
 /* Its data setup (tools/swosdata): the window, and what messages tell the player to run. */
 #define PROJECT_SETUP_NAME      PROJECT_NAME " Setup"
 #define PROJECT_SETUP_PROGRAM   "openswos-setup"    /* (its executable, its temp folder) */
@@ -36,23 +36,23 @@
 /* The player's folder: saves, SWOS.ini, SWOS.log, the assets the setup makes (swos_io.c,
  * tools/swosdata SwosData_DefaultAssetsDir) -- Documents/<it> on Windows, the app-data
  * folder <it> on macOS and the Switch, ~/<dot dir> elsewhere. */
-#define PROJECT_USER_DIR        "SWOS"
-#define PROJECT_USER_DOT_DIR    ".swos"
+#define PROJECT_USER_DIR        "UltimateSWS"
+#define PROJECT_USER_DOT_DIR    ".ultimate-sws"
 
 /* The phone apps (packaging/android, packaging/mobile/CMakeLists.txt; docs/MOBILE.md): the Android
  * application id and the iOS bundle id -- an app's identity in its store and on the phone, so a
  * fork's own apps install beside OpenSWOS's. Read from here by the mobile build. */
-#define PROJECT_APP_ID          "net.openswos.game"
+#define PROJECT_APP_ID          "pt.retroshop.ultimatesws"
 
 /* The data setup's Mac bundle id (tools/swosdata/CMakeLists.txt): kept as it was first shipped, so
  * macOS keeps the folder permissions a player gave it. A fork gives its own (e.g. PROJECT_APP_ID
  * ".setup"); without a quoted string here the setup's id is PROJECT_APP_ID ".setup". */
-#define PROJECT_SETUP_APP_ID    "com.baker76.openswos.setup"
+#define PROJECT_SETUP_APP_ID    "pt.retroshop.ultimatesws.setup"
 
 /* The phone apps' link scheme: OpenSWOS Setup's Wi-Fi copy opens the app with
  * <scheme>://get?h=<address>&k=<key> (include/phone_copy.h). A fork's own, so a link opens its app.
  * Lower case, letters only. */
-#define PROJECT_URL_SCHEME      "openswos"
+#define PROJECT_URL_SCHEME      "ultimatesws"
 
 /* The project's public site (packaging/web/site): the Wi-Fi copy's QR code is
  * https://<site>/get/#h=<address>&k=<key> -- a page any phone's camera opens without reaching the

@@ -1,3 +1,55 @@
+# Ultimate SWS
+
+An experimental Apple Silicon fork of [OpenSWOS](https://github.com/benbaker76/OpenSWOS).
+This branch adds native ARM64 packaging, adaptive Metal buffering for ProMotion displays and optional frame timing. The game clock stays under the control of the simulation.
+
+**Bring your own game data.** The game, personal saves and World team databases are separate. Downloads in the upstream guide below refer to OpenSWOS.
+
+## Build on a Mac
+
+Use the Xcode command line tools and the SDL2 framework. Place SDL2.framework in /Library/Frameworks or set `SDL2_MACOS_FW` to its parent directory. Use a path without spaces.
+
+```sh
+git clone https://github.com/RetroShopPT/Ultimate-SWS.git
+cd Ultimate-SWS
+git submodule update --init --recursive
+make test-metal-pacing
+make -j4 macos-arm64-app
+```
+
+The native app is built at `bin/SWOS.app` and displays **Ultimate SWS**. Use `make macos-app` for the upstream universal build target. Local builds require your own signing and distribution setup.
+
+## Use your own data
+
+Prepare your game data with the [setup guide](INSTALL.md). Set `SWOS_ASSETS` to your prepared assets folder or place that folder at `~/Library/Application Support/UltimateSWS/assets`. Launch from the Terminal with the following command after replacing the example path.
+
+```sh
+SWOS_ASSETS="/path/to/prepared/assets" bin/SWOS.app/Contents/MacOS/SWOS
+```
+
+The Mac profile lives in `~/Library/Application Support/UltimateSWS`. The app uses that profile for settings and saves. Existing OpenSWOS saves stay in their original location. Back up your profile before manually importing a save, and choose the matching season. See [World data](docs/WORLD_2026_27.md) for optional team packs.
+
+## Metal settings
+
+| Setting | Effect |
+| --- | --- |
+| `SWOS_METAL_QUEUE=auto` | Default. Use three drawables with VSync at 90 Hz or above, two at other known rates or with VSync off. Keep the system depth if the rate is unknown. |
+| `SWOS_METAL_QUEUE=system` | Keep Core Animation’s initial drawable count. |
+| `SWOS_METAL_QUEUE=2` or `3` | Force a depth for an A/B comparison. |
+| `SWOS_METAL_STATS=1` | Report the median, P95, P99 and maximum over each group of 240 CPU submission intervals. The native Metal renderer also reports P99 time waiting for a drawable. |
+
+The window’s display is checked every two seconds during rendering. Both native and SDL Metal paths respect the selected VSync mode. The measurements include application scheduling and rendering time. They cannot establish controller-to-screen latency.
+
+Run `make test-metal-pacing` without any game data to check queue decisions, forced modes, the unknown-rate fallback, sample resets and percentile boundaries. For a live comparison, repeat the same saved replay with `--view-replay=/path/to/file.SRP --replay-window` and switch between `--renderer=accel` and `--renderer=sdl`. Check the reported driver, refresh rate and replay frame count on each run.
+
+## Credits and licensing
+
+Based on [OpenSWOS](https://github.com/benbaker76/OpenSWOS) by Ben Baker and contributors. The [GPL license](LICENSE) and original notices apply. World data retains its authors’ credits. This independent fork is maintained by [RetroShopPT](https://github.com/RetroShopPT).
+
+---
+
+## Upstream OpenSWOS documentation
+
 <p align="center"><img src="docs/images/openswos-logo.png" alt="OpenSWOS" width="420"></p>
 
 # OpenSWOS

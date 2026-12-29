@@ -438,6 +438,31 @@ static int           s_frame_count;
  * hardware (D3D / GL / Metal) contexts are thread-bound. */
 static int           s_renderer_is_hw;
 static int           s_vsync_enabled;
+#if defined(__APPLE__) && !defined(SWOS_MACOS_GL) && !defined(SWOS_IOS_BUILD)
+#include <TargetConditionals.h>
+#if !TARGET_OS_IPHONE
+extern void SwosMetal_Configure(SDL_Renderer *, int, int, int);
+extern void SwosMetal_Sample(void);
+static Uint32 next_display_check;
+static void refresh_metal_queue(int init)
+{
+    if (!s_renderer_is_hw && !s_gpu) return;
+    const Uint32 now = SDL_GetTicks();
+    if (!init && !SDL_TICKS_PASSED(now, next_display_check)) return;
+    next_display_check = now + 2000;
+    const int d = SDL_GetWindowDisplayIndex(s_window);
+    SDL_DisplayMode dm;
+    const int hz = d >= 0 && !SDL_GetCurrentDisplayMode(d, &dm) ? dm.refresh_rate : 0;
+    /* Never substitute the screen refresh for the emulated game clock. */
+    SwosMetal_Configure(s_gpu ? NULL : s_renderer, hz, s_vsync_enabled, init);
+}
+#define SWOS_METAL_DESKTOP 1
+#endif
+#endif
+#ifndef SWOS_METAL_DESKTOP
+#define refresh_metal_queue(init) ((void)0)
+#define SwosMetal_Sample() ((void)0)
+#endif
 /* SWOS_FRAME_SKIP=1: for a screen that holds every present to its own refresh, whatever
  * vsync says (the PortMaster handhelds' 60 Hz panels). DOS gameplay paces at 70 Hz, so
  * there the presents held the whole game to 60 and it played 14% slow. A frame that
@@ -1203,6 +1228,7 @@ int Platform_Init(const PlatformInitOptions *opts)
             }
         }
     }
+    refresh_metal_queue(1);
     s_present_stats = (getenv("SWOS_PRESENT_STATS") != NULL);
     s_frame_skip    = (getenv("SWOS_FRAME_SKIP") != NULL);
     {
@@ -2937,6 +2963,7 @@ static void render_frame_gpu(int pump_full)
         Gfx_EndFrame();
         capture_presented_frame();
         GpuPresent_End();
+        if (pump_full) SwosMetal_Sample();
     }
     SDL_UnlockMutex(s_render_mtx);
 }
@@ -3019,6 +3046,7 @@ static void render_frame_impl(int pump_full)
     AudioSDL_Tick();
 #endif
 
+    if (pump_full) refresh_metal_queue(0);
     if (s_gpu) {
         if (pump_full && s_frame_skip_now) return;
         render_frame_gpu(pump_full);
@@ -3098,6 +3126,7 @@ static void render_frame_impl(int pump_full)
     Gfx_EndFrame();
     capture_presented_frame();     /* after every draw, before the swap */
     SDL_RenderPresent(s_renderer);
+    if (pump_full && s_renderer_is_hw) SwosMetal_Sample();
 
     SDL_UnlockMutex(s_render_mtx);
 }

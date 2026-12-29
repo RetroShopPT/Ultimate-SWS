@@ -45,6 +45,60 @@ static id<MTLBuffer>         s_readBuf;
 static id<MTLCommandBuffer>  s_readCb;
 static int                   s_readW, s_readH;
 
+#if !TARGET_OS_IPHONE
+#include "metal_pacing.h"
+static SwosSamples stats;
+static int sample_enabled, native_stats;
+static uint64_t acquire_ticks;
+static int last_hz, last_depth;
+static NSUInteger original_depth;
+
+void SwosMetal_Configure(SDL_Renderer *renderer, int hz, int sync, int init)
+{
+    if (init) {
+        sample_enabled = 0;
+        native_stats = renderer == NULL;
+    }
+    CAMetalLayer *layer = s_layer;
+    if (renderer) {
+        SDL_RendererInfo info;
+        if (SDL_GetRendererInfo(renderer, &info) || !info.name || strcmp(info.name, "metal")) return;
+        layer = (__bridge CAMetalLayer *)SDL_RenderGetMetalLayer(renderer);
+    }
+    if (!layer) return;
+    if (init) {
+        original_depth = layer.maximumDrawableCount;
+        last_hz = last_depth = -1;
+        const char *trace = getenv("SWOS_METAL_STATS");
+        sample_enabled = trace && !strcmp(trace, "1");
+        acquire_ticks = 0;
+    }
+    int depth = swos_drawables(getenv("SWOS_METAL_QUEUE"), hz, sync);
+    if (!depth) depth = (int)original_depth;
+    if (hz == last_hz && depth == last_depth && layer.maximumDrawableCount == (NSUInteger)depth) return;
+    if ((depth == 2 || depth == 3) && layer.maximumDrawableCount != (NSUInteger)depth)
+        layer.maximumDrawableCount = depth;
+    last_hz = hz;
+    last_depth = depth;
+    stats = (SwosSamples){0};
+    fprintf(stderr, "[metal] path=%s display=%dHz sync=%d drawables=%lu\n",
+            renderer ? "SDL" : "native", hz, sync, (unsigned long)layer.maximumDrawableCount);
+}
+
+void SwosMetal_Sample(void)
+{
+    if (!sample_enabled || !swos_sample(&stats, SDL_GetPerformanceCounter(), acquire_ticks)) return;
+    qsort(stats.intervals, SWOS_SAMPLE_COUNT, sizeof(uint64_t), swos_compare);
+    if (native_stats) qsort(stats.acquired, SWOS_SAMPLE_COUNT, sizeof(uint64_t), swos_compare);
+    const double ms = 1000.0 / SDL_GetPerformanceFrequency();
+    fprintf(stderr, "[metal] n=%d submit_interval_ms p50=%.3f p95=%.3f p99=%.3f max=%.3f",
+        SWOS_SAMPLE_COUNT, swos_percentile(stats.intervals,50)*ms, swos_percentile(stats.intervals,95)*ms,
+        swos_percentile(stats.intervals,99)*ms, swos_percentile(stats.intervals,100)*ms);
+    if (native_stats) fprintf(stderr, " nextDrawable_p99_ms=%.3f", swos_percentile(stats.acquired,99)*ms);
+    fputc('\n', stderr);
+}
+#endif
+
 int32_t GpuNative_Init(SDL_Window *window, int32_t vsync, int32_t *vsyncOut, sg_environment *env)
 {
     s_window = window;
@@ -102,7 +156,13 @@ void GpuNative_FrameBegin(void)
 
 void GpuNative_Swapchain(sg_swapchain *sc)
 {
+#if !TARGET_OS_IPHONE
+    const Uint64 t = sample_enabled ? SDL_GetPerformanceCounter() : 0;
+#endif
     s_drawable = [s_layer nextDrawable];
+#if !TARGET_OS_IPHONE
+    if (sample_enabled) acquire_ticks = SDL_GetPerformanceCounter() - t;
+#endif
     sc->metal.current_drawable = (__bridge const void *)s_drawable;
 }
 
