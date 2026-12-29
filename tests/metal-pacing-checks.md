@@ -63,3 +63,41 @@ Each cell lists consecutive complete windows of 240 CPU submission intervals in 
 | Same binary, native with macOS timer | 20.019 / 19.992 | 25.536 / 20.761 | 34.972 / 27.247 |
 
 The last two runs changed only the wait setting. The separate 250-interval presentation log still showed large spikes during startup, including 725.58 ms in the first native run with the new timer. The focused windows above do not describe the entire launch. These tests measure CPU submission cadence. They do not measure display scanout or button-to-screen latency.
+
+## Indexed frame and HUD uploads on Apple Silicon
+
+The Metal presenter submits tightly packed R8 rows directly from the locked frame
+and HUD, and still repacks sources with padding. Its scratch buffer now holds
+one byte per pixel, down from four. Only a change to the final RGBA palette
+triggers another palette upload. The first upload after initialization is mandatory.
+
+Run from the repository root on a Mac with Metal. The test only uses synthetic
+textures, with no window or game resources.
+
+```sh
+(
+  set -eu
+  tmp=$(mktemp -d)
+  trap 'rm -f "$tmp/upload-test" && rmdir "$tmp"' EXIT
+  clang -O2 -Wall -Wextra -Werror -fobjc-arc tests/metal_upload.m \
+    -framework Foundation -framework QuartzCore -framework Metal -o "$tmp/upload-test"
+  "$tmp/upload-test" --bench
+)
+```
+
+On an Apple M1 Pro, 256 R8 and 256 palette readbacks matched byte for byte,
+including odd widths, padding, a zero initial palette, alpha-only changes,
+colour changes and reinitialization. The synthetic pattern required 66 palette
+uploads in 256 frames.
+
+The optional benchmark compares two packed R8 uploads per frame and a palette
+that changes every 25 frames. Results are medians of seven alternating pairs
+of 500 frames after one warm-up pair, in microseconds per frame.
+
+| Frame size | Previous CPU upload path | Direct R8 + cached palette |
+| --- | ---: | ---: |
+| 480 × 272 | 35.551 | 28.986 |
+| 672 × 272 | 51.044 | 41.431 |
+
+These timings cover the upload calls and Sokol commits only. Measuring match
+frame rate, display latency and real focus still requires a separate run.

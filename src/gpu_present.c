@@ -25,6 +25,7 @@
 
 #if SWOS_GPU
 #include "shaders/present.glsl.h"
+#include "gpu_upload.h"
 #include "gpu_slang.h"      /* a slang preset's passes (the toOff == 2 frames) */
 
 extern int  SokolGl_Load(void);                          /* sokol_impl.c */
@@ -51,7 +52,9 @@ static struct {
     sg_view       indexView, argbView, hudView, paletteView;
     int           imgW, imgH, imgK;     /* (imgK: the argb image is imgK times the frame, a pixel filter's) */
     uint8_t      *stage;                /* the packed frame / HUD (sokol takes whole images) */
-    uint32_t     *palStage;
+#if defined(SOKOL_METAL)
+    SwosPalette   palStage;
+#endif
     GpuTex   *white;
     sg_buffer     vbuf;
     /* the frame */
@@ -288,7 +291,6 @@ int32_t GpuPresent_Init(SDL_Window *window, int vsync)
 
     G.palette = make_image(256, 1, SG_PIXELFORMAT_RGBA8, "palette");
     G.paletteView = make_view(G.palette);
-    G.palStage = (uint32_t *)calloc(256, 4);
 
     sg_buffer_desc bd;
     memset(&bd, 0, sizeof bd);
@@ -301,7 +303,7 @@ int32_t GpuPresent_Init(SDL_Window *window, int vsync)
     int ok = sg_query_pipeline_state(G.world) == SG_RESOURCESTATE_VALID &&
              sg_query_pipeline_state(G.hud) == SG_RESOURCESTATE_VALID &&
              sg_query_pipeline_state(G.batch[1]) == SG_RESOURCESTATE_VALID &&
-             sg_query_view_state(G.paletteView) == SG_RESOURCESTATE_VALID && G.palStage;
+             sg_query_view_state(G.paletteView) == SG_RESOURCESTATE_VALID;
     if (!ok) {
         fprintf(stderr, "[gpu] the presenter's shaders did not build: SDL's renderer instead\n");
         sg_shutdown();
@@ -347,7 +349,6 @@ void GpuPresent_Shutdown(void)
         SDL_GL_DeleteContext(G.ctx);
 #endif
     free(G.stage);
-    free(G.palStage);
     G.up = 0;
 }
 
@@ -408,7 +409,7 @@ static void picture_rect(int stretch, int lw, int lh)
 /* The frame's images, (re)made at its size. */
 static int ensure_images(int w, int h, int k)
 {
-    if (G.imgW == w && G.imgH == h && G.imgK == k && G.index.id)
+    if (G.imgW == w && G.imgH == h && G.imgK == k && G.index.id && G.stage)
         return 1;
     if (G.index.id) {
         sg_destroy_view(G.indexView); sg_destroy_image(G.index);
@@ -416,7 +417,7 @@ static int ensure_images(int w, int h, int k)
         sg_destroy_view(G.hudView);   sg_destroy_image(G.hudImage);
     }
     free(G.stage);
-    G.stage = (uint8_t *)malloc((size_t)w * h * 4);
+    G.stage = (uint8_t *)malloc((size_t)w * h); /* R8 only, never RGBA */
     G.index = make_image(w, h, SG_PIXELFORMAT_R8, "frame");
     G.argb = make_image(w * k, h * k, SG_PIXELFORMAT_RGBA8, "frame-rgba");
     G.hudImage = make_image(w, h, SG_PIXELFORMAT_R8, "hud");
@@ -431,11 +432,9 @@ static int ensure_images(int w, int h, int k)
 
 static void upload_r8(sg_image img, const uint8_t *src, int pitch, int w, int h)
 {
-    for (int y = 0; y < h; y++)
-        memcpy(G.stage + (size_t)y * w, src + (size_t)y * pitch, (size_t)w);
     sg_image_data d;
     memset(&d, 0, sizeof d);
-    d.mip_levels[0].ptr = G.stage;
+    d.mip_levels[0].ptr = swos_r8_source(G.stage, src, pitch, w, h);
     d.mip_levels[0].size = (size_t)w * h;
     sg_update_image(img, &d);
 }
@@ -536,17 +535,21 @@ int32_t GpuPresent_Begin(const GpuFrame *f, const uint8_t clear[3])
         const int k = f->argb && f->argbScale > 1 ? f->argbScale : 1;
         if (!ensure_images(f->w, f->h, k))
             return 0;
-        /* The images before the pass (one update each a frame, the whole of each). */
+        /* Update at most once per texture before its first draw. */
+        uint32_t palette[256];
         for (int i = 0; i < 256; i++) {
             const SDL_Color c = f->palette[i];
             const uint32_t a = f->paletteAlpha ? f->paletteAlpha[i] : 0xFFu;
-            G.palStage[i] = (uint32_t)c.r | ((uint32_t)c.g << 8) | ((uint32_t)c.b << 16) | (a << 24);
+            palette[i] = (uint32_t)c.r | ((uint32_t)c.g << 8) | ((uint32_t)c.b << 16) | (a << 24);
         }
+#if defined(SOKOL_METAL)
+        if (swos_refresh_palette(&G.palStage, palette))
+#endif
         {
             sg_image_data d;
             memset(&d, 0, sizeof d);
-            d.mip_levels[0].ptr = G.palStage;
-            d.mip_levels[0].size = 256 * 4;
+            d.mip_levels[0].ptr = palette;
+            d.mip_levels[0].size = sizeof palette;
             sg_update_image(G.palette, &d);
         }
         if (f->argb) {
