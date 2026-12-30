@@ -40,7 +40,7 @@ UPDATES = {
         "macos/sparkle_config.py": "7fbc79aa37c0df676299ae5548a2116b868e9c56",
     },
     "offroad-recomp": {
-        "tools/sparkle/offroad.json": "df5b0d0406fc3093a16e4293664f98f428013fd5",
+        "tools/sparkle/offroad.json": "ca6c27e32900c2e6334018d325caaa7a27a224d3",
         "tools/sparkle/check_catalog.py": "8ee3429a7c4acb174f7c56212a2f4987011d447e",
     },
 }
