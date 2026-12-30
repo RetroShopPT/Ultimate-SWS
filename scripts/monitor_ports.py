@@ -2,8 +2,10 @@
 import concurrent.futures
 import datetime
 import json
+import re
 import subprocess
 import sys
+import time
 
 PORTS = ("Ultimate-SWS", "Lotus2Recomp", "DonPachi-Recomp", "offroad-recomp")
 POLICY = {
@@ -46,23 +48,58 @@ UPDATES = {
 }
 
 
-def api(path):
-    result = subprocess.run(["gh", "api", "repos/RetroShopPT/" + path],
-                            capture_output=True, timeout=25, check=True)
-    return json.loads(result.stdout)
+def failure_code(error):
+    """Classify gh failures without copying URLs, headers or stderr into results."""
+    if isinstance(error, subprocess.TimeoutExpired):
+        return "timeout"
+    message = (error.stderr or "").lower()
+    status = re.search(r"\bhttp (\d{3})\b", message)
+    if status:
+        return "http_" + status.group(1)
+    if "rate limit" in message:
+        return "rate_limit"
+    if any(token in message for token in ("connection reset", "i/o timeout",
+                                         "temporary failure in name resolution",
+                                         "tls handshake timeout", "unexpected eof")):
+        return "transport"
+    return "cli"
+
+
+def api(path, report):
+    # Retry only the failed read, once per port. Keep subsequent reads pinned
+    # to the same commit, and leave rate limits and permission failures alone.
+    while True:
+        try:
+            result = subprocess.run(["gh", "api", "repos/RetroShopPT/" + path],
+                                    capture_output=True, timeout=25, check=True, encoding="utf-8", errors="replace")
+            return json.loads(result.stdout)
+        except (subprocess.CalledProcessError, subprocess.TimeoutExpired) as error:
+            code = failure_code(error)
+            if "retry" in report or code not in {
+                "timeout", "transport", "http_500", "http_502", "http_503", "http_504"
+            }:
+                report["failure"] = code
+                raise
+            report["retry"] = code
+            time.sleep(1)
 
 
 def check(repo):
     branch = "nc29-shared-metal" if repo == "Lotus2Recomp" else "shared-metal-pacing"
     report = {"repo": repo, "status": "incomplete"}
+
+    def read(stage, path):
+        report["stage"] = stage
+        return api(path, report)
+
     try:
-        sha = api(repo + "/git/ref/heads/experimental/" + branch)["object"]["sha"]
+        sha = read("branch", repo + "/git/ref/heads/experimental/" + branch)["object"]["sha"]
         report["sha"] = sha
         modules = {"metal_pacing": POLICY}
         if repo in PORTS[2:]:
             modules["mac_wait"] = WAIT
         changed = []
-        root = api(f"{repo}/git/trees/{sha}")
+        root = read("tree", f"{repo}/git/trees/{sha}")
         if root.get("truncated"):
             raise ValueError("Incomplete root tree")
         studio = next((f["sha"] for f in root["tree"]
@@ -71,14 +108,15 @@ def check(repo):
         if studio != STUDIO_TREES[repo]:
             changed.append("Studio")
         for module, expected in modules.items():
-            items = api(f"{repo}/contents/shared/{module}?ref={sha}")
+            items = read(module, f"{repo}/contents/shared/{module}?ref={sha}")
             actual = {f["name"]: f["sha"] for f in items if f["type"] == "file"}
             changed.extend(module + "/" + k for k, v in expected.items() if actual.get(k) != v)
         for path, digest in UPDATES[repo].items():
-            item = api(f"{repo}/contents/{path}?ref={sha}")
+            item = read(path, f"{repo}/contents/{path}?ref={sha}")
             if item["type"] != "file" or item["sha"] != digest:
                 changed.append(path)
         report["updater_files"] = len(UPDATES[repo])
+        report.pop("stage")
         report.update(status="review" if changed else "ok", changed=changed)
     except (OSError, subprocess.SubprocessError, ValueError, KeyError, TypeError) as error:
         report["error"] = type(error).__name__
