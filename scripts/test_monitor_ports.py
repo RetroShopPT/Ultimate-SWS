@@ -28,7 +28,9 @@ class MonitorTests(unittest.TestCase):
         return [
             response({"object": {"sha": "abc"}}),
             response({"tree": [{"path": "Studio", "type": "tree",
-                                "sha": monitor.STUDIO_TREES[repo]}]}),
+                                "sha": monitor.STUDIO_TREES[repo]},
+                               {"path": "StudioSparkle", "type": "tree",
+                                "sha": monitor.STUDIO_SPARKLE_TREE}]}),
             response([dict(type="file", name=k, sha=v) for k, v in monitor.POLICY.items()]),
             *([response([dict(type="file", name=k, sha=v) for k, v in monitor.WAIT.items()])]
               if repo in monitor.PORTS[2:] else []),

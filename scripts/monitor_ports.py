@@ -27,6 +27,7 @@ STUDIO_TREES = {
     "DonPachi-Recomp": "a2cd2bce5fbadbcc62b306e94ca9c38597cd4bb5",
     "offroad-recomp": "e4e04907aeaec952732257e81d7789ff4947f5d4",
 }
+STUDIO_SPARKLE_TREE = "c1efbf7630f8a514b31cab5461f94955d91eeca0"
 BUNDLE_CHECK = "a18a9098cbffd9855832574af2354c7d666c125b"
 UPDATES = {
     "Ultimate-SWS": {
@@ -107,6 +108,11 @@ def check(repo):
         report["studio_tree"] = studio
         if studio != STUDIO_TREES[repo]:
             changed.append("Studio")
+        updater = next((f["sha"] for f in root["tree"]
+                        if f["path"] == "StudioSparkle" and f["type"] == "tree"), None)
+        report["studio_sparkle_tree"] = updater
+        if updater != STUDIO_SPARKLE_TREE:
+            changed.append("StudioSparkle")
         for module, expected in modules.items():
             items = read(module, f"{repo}/contents/shared/{module}?ref={sha}")
             actual = {f["name"]: f["sha"] for f in items if f["type"] == "file"}

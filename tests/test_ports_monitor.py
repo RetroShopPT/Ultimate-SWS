@@ -9,8 +9,10 @@ import monitor_ports as monitor
 
 
 class MonitorTests(unittest.TestCase):
-    def fixture(self, path):
+    def fixture(self, path, report):
+        self.assertIn("stage", report)
         repo = path.split("/")[0]
+        self.assertEqual(report["repo"], repo)
         if "/git/ref/" in path:
             return {"object": {"sha": "commit"}}
         if path.endswith("/git/trees/commit"):
@@ -21,7 +23,13 @@ class MonitorTests(unittest.TestCase):
                 other = next(r for r in monitor.PORTS if r != repo)
                 digest = monitor.STUDIO_TREES[other]
             item = dict(path="Studio", type="tree", sha=digest)
-            return {"tree": [] if self.modify == "missing" else [item]}
+            entries = [] if self.modify == "missing" else [item]
+            if self.modify != "missing_updater":
+                entries.append(dict(path="StudioSparkle",
+                                    type="blob" if self.modify == "wrong_type" else "tree",
+                                    sha="changed" if self.modify == "updater"
+                                    else monitor.STUDIO_SPARKLE_TREE))
+            return {"tree": entries}
         self.assertTrue(path.endswith("?ref=commit"))
         target = path.split("/contents/")[1].split("?")[0]
         if target in monitor.UPDATES[repo]:
@@ -53,6 +61,17 @@ class MonitorTests(unittest.TestCase):
                     self.assertEqual(result["changed"], ["Studio"])
                 self.modify = "truncated"
                 self.assertEqual(monitor.check(repo)["status"], "incomplete")
+
+    def test_studio_sparkle(self):
+        for repo in monitor.PORTS:
+            with self.subTest(repo=repo), patch.object(monitor, "api", side_effect=self.fixture):
+                self.modify = None
+                self.assertEqual(monitor.check(repo)["studio_sparkle_tree"],
+                                 monitor.STUDIO_SPARKLE_TREE)
+                for self.modify in ("updater", "missing_updater", "wrong_type"):
+                    result = monitor.check(repo)
+                    self.assertEqual(result["status"], "review")
+                    self.assertEqual(result["changed"], ["StudioSparkle"])
 
     def test_unreachable(self):
         with patch.object(monitor, "api", side_effect=OSError()):
